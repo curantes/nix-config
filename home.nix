@@ -16,6 +16,7 @@
     ./programs/starship.nix
     ./programs/claude-code.nix
     ./programs/catppuccin.nix
+    ./programs/nh.nix
   ];
 
   home.stateVersion = "26.05";

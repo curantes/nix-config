@@ -75,11 +75,13 @@ bare-username fallbacks select the right config on either machine.
 
 | Alias        | Does                                              |
 | ------------ | ------------------------------------------------- |
-| `hms`        | `home-manager switch --flake ~/.config/home-manager` |
+| `hms`        | `nh home switch --ask`: build, show package diff, confirm |
 | `nfu`        | update flake inputs (`flake.lock`)                |
-| `hm-diff`    | package diff between the last two generations     |
 | `hml`        | list generations                                  |
-| `nix-clean`  | delete generations older than 7 days and GC       |
+| `nix-clean`  | `nh clean user`: keep 7 days / last 5 generations, GC |
+
+Old generations are also cleaned weekly by the `nh-clean` systemd user
+timer.
 
 New files must be `git add`ed before `hms` sees them: flakes only read
 tracked files.

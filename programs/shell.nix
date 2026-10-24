@@ -89,16 +89,15 @@ _: {
     l = "ls -CF";
 
     # --- Home Manager Workflow ---
-    hms = "home-manager switch --flake ~/.config/home-manager";
+    # nh shows the package diff and asks before activating; the flake comes
+    # from NH_HOME_FLAKE (programs/nh.nix).
+    hms = "nh home switch --ask";
     hme = "nvim ~/.config/home-manager"; # Quick open config in Neovim from anywhere
     hml = "home-manager generations"; # List all your active/past generations
 
-    # Compare changes between your last build and this build
-    hm-diff = "ls -vd ~/.local/state/nix/profiles/home-manager-*-link 2>/dev/null | tail -n 2 | xargs nix store diff-closures";
-
     # --- Nix Maintenance & Cleanup ---
-    # Delete generations older than 7 days, then clean up orphaned Nix store files
-    nix-clean = "nix-collect-garbage --delete-older-than 7d";
+    # Manual run of the weekly nh-clean timer (programs/nh.nix)
+    nix-clean = "nh clean user --keep-since 7d --keep 5";
     # --- Nix Utility ---
     # Fast search for Nix packages
     nix-search = "nix search nixpkgs";
