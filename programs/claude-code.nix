@@ -89,11 +89,13 @@ in
       sandbox = {
         enabled = true;
         # Nix talks to the nix-daemon over a Unix socket, which the sandbox
-        # blocks; these still go through the normal permission prompt.
+        # blocks, and git needs ~/.gitconfig, which the sandbox masks; these
+        # still go through the normal permission prompt.
         excludedCommands = [
           "nix *"
           "nix-shell *"
           "home-manager *"
+          "git *"
         ];
       };
 
