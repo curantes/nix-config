@@ -148,7 +148,7 @@ in
     overrides = with mocha; {
       claude = mauve;
       claudeShimmer = lavender;
-      text = text;
+      inherit text;
       inverseText = crust;
       inactive = overlay1;
       inactiveShimmer = overlay2;

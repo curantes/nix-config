@@ -1,4 +1,4 @@
-{ ... }: {
+_: {
   # 1. Ultra-modern, beautiful diff engine (Delta)
   programs.delta = {
     enable = true;

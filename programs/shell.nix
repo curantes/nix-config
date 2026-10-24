@@ -1,6 +1,4 @@
-{ config, pkgs, ... }: {
-  # ... your existing config (username, homeDirectory, etc.)
-
+_: {
   programs.bash = {
     enable = true;
     enableCompletion = true;
