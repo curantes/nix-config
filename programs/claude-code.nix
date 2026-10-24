@@ -1,6 +1,24 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 let
   cship = pkgs.callPackage ../pkgs/cship.nix { };
+
+  # PostToolUse hook: format .nix files Claude edits. On a parse error, exit 2
+  # feeds nixfmt's message back to Claude so it fixes the syntax.
+  formatNix = pkgs.writeShellApplication {
+    name = "claude-format-nix";
+    runtimeInputs = [
+      pkgs.jq
+      pkgs.nixfmt
+    ];
+    text = ''
+      file=$(jq -r '.tool_input.file_path // empty')
+      [[ $file == *.nix && -f $file ]] || exit 0
+      if ! out=$(nixfmt "$file" 2>&1); then
+        echo "$out" >&2
+        exit 2
+      fi
+    '';
+  };
 
   # Catppuccin Mocha (https://catppuccin.com/palette)
   mocha = {
@@ -63,6 +81,40 @@ in
           "Read(~/.config/sops/age/**)"
         ];
       };
+
+      # Bash runs in bubblewrap (filesystem limited to the project, network via
+      # an allowlisting proxy); sandboxed commands run without permission prompts.
+      # Ubuntu's bundled AppArmor profile already lets /usr/bin/bwrap create
+      # user namespaces.
+      sandbox = {
+        enabled = true;
+        # Nix talks to the nix-daemon over a Unix socket, which the sandbox
+        # blocks; these still go through the normal permission prompt.
+        excludedCommands = [
+          "nix *"
+          "nix-shell *"
+          "home-manager *"
+        ];
+      };
+
+      hooks.PostToolUse = [
+        {
+          matcher = "Edit|Write";
+          hooks = [
+            {
+              type = "command";
+              command = lib.getExe formatNix;
+            }
+          ];
+        }
+      ];
+    };
+
+    # Code intelligence: Claude sees diagnostics after edits and can navigate
+    # by symbol. Same server as neovim.nix.
+    lspServers.nix = {
+      command = lib.getExe pkgs.nil;
+      extensionToLanguage.".nix" = "nix";
     };
 
     # Global ~/.claude/CLAUDE.md: keep it short, it is loaded into every session.
@@ -78,13 +130,16 @@ in
     '';
   };
 
+  # Network relay for the sandbox proxy (bubblewrap comes from Ubuntu).
+  home.packages = [ pkgs.socat ];
+
   # Custom Claude Code theme; select or switch with /theme.
   home.file.".claude/themes/catppuccin-mocha.json".text = builtins.toJSON {
     name = "Catppuccin Mocha";
     base = "dark";
     overrides = with mocha; {
-      claude = peach;
-      claudeShimmer = rosewater;
+      claude = mauve;
+      claudeShimmer = lavender;
       text = text;
       inverseText = crust;
       inactive = overlay1;
@@ -93,7 +148,7 @@ in
       suggestion = lavender;
       permission = blue;
       permissionShimmer = lavender;
-      remember = mauve;
+      remember = pink;
       success = green;
       error = red;
       warning = yellow;
@@ -102,12 +157,12 @@ in
       promptBorder = overlay0;
       promptBorderShimmer = overlay2;
       planMode = teal;
-      autoAccept = mauve;
+      autoAccept = peach;
       bashBorder = pink;
       ide = sapphire;
       fastMode = yellow;
       fastModeShimmer = rosewater;
-      effortUltra = mauve;
+      effortUltra = pink;
 
       # Diff colors blended over base (green/red at 10/20/40%), like Catppuccin editor ports.
       diffAdded = "#394545";
@@ -126,7 +181,7 @@ in
       rate_limit_fill = blue;
       rate_limit_empty = surface1;
       briefLabelYou = blue;
-      briefLabelClaude = peach;
+      briefLabelClaude = mauve;
 
       red_FOR_SUBAGENTS_ONLY = red;
       blue_FOR_SUBAGENTS_ONLY = blue;

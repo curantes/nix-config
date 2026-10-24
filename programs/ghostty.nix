@@ -12,7 +12,6 @@
 
     # All config settings from https://ghostty.org/docs/config/reference
     settings = {
-      theme = "Catppuccin Mocha"; # Or your favorite built-in theme
       font-size = 14;
       font-family = "UbuntuMono Nerd Font";
     };

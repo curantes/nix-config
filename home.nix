@@ -14,6 +14,7 @@
     ./programs/ghostty.nix
     ./programs/starship.nix
     ./programs/claude-code.nix
+    ./programs/catppuccin.nix
     ./programs/sops.nix
   ];
 

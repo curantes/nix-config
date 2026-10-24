@@ -87,12 +87,7 @@
     enableBashIntegration = true; # Automatically hooks into Bash
   };
 
-  programs.bat = {
-    enable = true;
-    config = {
-      theme = "Catppuccin Mocha";
-    };
-  };
+  programs.bat.enable = true;
 
   programs.eza = {
     enable = true;
