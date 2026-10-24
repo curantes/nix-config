@@ -18,6 +18,9 @@ _: {
     settings = {
       # user.email is set per host in hosts/
       user.name = "Matthias Eliasson";
+      # Refuse to commit without an explicit user.email instead of guessing
+      # one from user@hostname.
+      user.useConfigOnly = true;
 
       init = {
         defaultBranch = "main";
