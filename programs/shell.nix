@@ -30,16 +30,6 @@
       if [ -f "$HOME/.nix-profile/etc/profile.d/hm-session-vars.sh" ]; then
         . "$HOME/.nix-profile/etc/profile.d/hm-session-vars.sh"
       fi
-
-      # External tool integrations (Homebrew and Bluefin CLI)
-      if [ -d "/home/linuxbrew/.linuxbrew" ]; then
-        eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"
-      fi
-
-      if command -v bluefin-cli >/dev/null 2>&1; then
-        eval "$(bluefin-cli init bash)"
-      fi
-
     '';
   };
 
@@ -104,11 +94,11 @@
     update = "sudo apt update && sudo apt upgrade -y";
     alert = "notify-send --urgency=low -i \"$([ $? = 0 ] && echo terminal || echo error)\" \"$(history|tail -n1|sed -e 's/^\\s*[0-9]\\+\\s*//;s/[;&|]\\s*alert$//')\"";
 
-    # Old Ubuntu defaults
-    ls = "ls --color=auto";
-    grep = "grep --color=auto";
-    fgrep = "grep -F --color=auto";
-    egrep = "grep -E --color=auto";
+    # Previously set by bluefin-cli
+    ls = "eza";
+    grep = "ug";
+    fgrep = "ug -F";
+    egrep = "ug -E";
     la = "ls -A";
     l = "ls -CF";
 

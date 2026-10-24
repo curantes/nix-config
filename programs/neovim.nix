@@ -18,6 +18,10 @@
       fd
       fzf
 
+      # lazy.nvim builds luarocks-based plugins with these
+      lua5_1
+      lua51Packages.luarocks
+
       # Basic LSPs and formatters
       lua-language-server
       stylua
