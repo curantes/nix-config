@@ -13,6 +13,7 @@
     ./programs/neovim.nix
     ./programs/ghostty.nix
     ./programs/starship.nix
+    ./programs/claude-code.nix
     ./programs/sops.nix
   ];
 
