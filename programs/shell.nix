@@ -105,5 +105,7 @@ _: {
     # --- Nix Flake Management ---
     # Update all your flake inputs (dependencies) from anywhere
     nfu = "nix flake update --flake ~/.config/home-manager";
+    # Update inputs, then review the diff and activate
+    nup = "nfu && hms";
   };
 }
