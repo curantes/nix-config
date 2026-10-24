@@ -1,7 +1,8 @@
+# Shared by every host; username and host-specific modules come from
+# mkHome in flake.nix.
 {
   config,
   pkgs,
-  inputs,
   ...
 }:
 
@@ -15,11 +16,8 @@
     ./programs/starship.nix
     ./programs/claude-code.nix
     ./programs/catppuccin.nix
-    ./programs/sops.nix
   ];
 
-  home.username = "curantes";
-  home.homeDirectory = "/home/curantes";
   home.stateVersion = "26.05";
 
   # Core Packages for your environment

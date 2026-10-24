@@ -30,22 +30,40 @@
         inherit system;
         config.allowUnfree = true;
       };
-    in
-    rec {
-      formatter.${system} = pkgs.nixfmt-tree;
 
-      homeConfigurations = {
-        ubuntu = home-manager.lib.homeManagerConfiguration {
+      mkHome =
+        { username, host }:
+        home-manager.lib.homeManagerConfiguration {
           inherit pkgs;
 
           # Pass flake inputs down to all imported modules
           extraSpecialArgs = { inherit inputs; };
 
-          modules = [ ./home.nix ];
+          modules = [
+            ./home.nix
+            ./hosts/${host}.nix
+            {
+              home.username = username;
+              home.homeDirectory = "/home/${username}";
+            }
+          ];
         };
-        curantes = homeConfigurations.ubuntu;
-        "curantes@purple" = homeConfigurations.ubuntu;
-        default = homeConfigurations.ubuntu;
+    in
+    rec {
+      formatter.${system} = pkgs.nixfmt-tree;
+
+      # `home-manager switch` picks "$USER@$(hostname)", then "$USER".
+      homeConfigurations = {
+        "curantes@purple" = mkHome {
+          username = "curantes";
+          host = "purple";
+        };
+        "matthias.eliasson@work" = mkHome {
+          username = "matthias.eliasson";
+          host = "work";
+        };
+        curantes = homeConfigurations."curantes@purple";
+        "matthias.eliasson" = homeConfigurations."matthias.eliasson@work";
       };
     };
 }

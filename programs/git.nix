@@ -16,10 +16,8 @@
 
     # Modern settings structure (replaces the older extraConfig style)
     settings = {
-      user = {
-        name = "Matthias Eliasson";
-        email = "matthias.eliasson@gmail.com";
-      };
+      # user.email is set per host in hosts/
+      user.name = "Matthias Eliasson";
 
       init = {
         defaultBranch = "main";
