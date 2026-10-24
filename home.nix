@@ -8,10 +8,12 @@
 {
   imports = [
     ./programs/shell.nix
+    ./programs/gh.nix
     ./programs/git.nix
     ./programs/neovim.nix
     ./programs/ghostty.nix
     ./programs/starship.nix
+    ./programs/sops.nix
   ];
 
   home.username = "curantes";
@@ -20,6 +22,10 @@
 
   # Core Packages for your environment
   home.packages = with pkgs; [
+    # Encryption tools
+    age
+    sops
+
     # Clipboard support (Global)
     xclip
     wl-clipboard
@@ -28,20 +34,21 @@
     glow
     lazygit
     ast-grep
-    bat
-    eza
-
     ripgrep
     fd
     htop
     nixfmt
 
-    inputs.antigravity-nix.packages.${pkgs.stdenv.hostPlatform.system}.google-antigravity-cli
+    # Nerd Fonts
+    nerd-fonts.ubuntu
+    nerd-fonts.ubuntu-mono
   ];
 
-  home.sessionVariables = {
-    EDITOR = "nvim";
-  };
+  home.sessionPath = [
+    "${config.home.homeDirectory}/.local/bin"
+  ];
+
+  fonts.fontconfig.enable = true;
 
   targets.genericLinux.enable = true;
   programs.home-manager.enable = true;

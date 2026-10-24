@@ -7,8 +7,8 @@
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    antigravity-nix = {
-      url = "github:jacopone/antigravity-nix";
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -17,7 +17,7 @@
     {
       nixpkgs,
       home-manager,
-      antigravity-nix,
+      sops-nix,
       ...
     }@inputs:
     let
@@ -27,16 +27,21 @@
         config.allowUnfree = true;
       };
     in
-    {
-      formatter.${system} = pkgs.nixfmt-rfc-style;
+    rec {
+      formatter.${system} = pkgs.nixfmt-tree;
 
-      homeConfigurations.ubuntu = home-manager.lib.homeManagerConfiguration {
-        inherit pkgs;
+      homeConfigurations = {
+        ubuntu = home-manager.lib.homeManagerConfiguration {
+          inherit pkgs;
 
-        # Pass flake inputs down to all imported modules
-        extraSpecialArgs = { inherit inputs; };
+          # Pass flake inputs down to all imported modules
+          extraSpecialArgs = { inherit inputs; };
 
-        modules = [ ./home.nix ];
+          modules = [ ./home.nix ];
+        };
+        curantes = homeConfigurations.ubuntu;
+        "curantes@purple" = homeConfigurations.ubuntu;
+        default = homeConfigurations.ubuntu;
       };
     };
 }
