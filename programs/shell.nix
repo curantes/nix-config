@@ -77,6 +77,9 @@ _: {
 
   programs.bat.enable = true;
 
+  # Enabled as a program (not home.packages) so catppuccin themes it.
+  programs.lazygit.enable = true;
+
   programs.eza = {
     enable = true;
     enableBashIntegration = true;

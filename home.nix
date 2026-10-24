@@ -32,7 +32,6 @@
 
     # Global CLI tools
     glow
-    lazygit
     ast-grep
     ripgrep
     fd
