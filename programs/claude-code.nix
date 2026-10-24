@@ -127,6 +127,12 @@ in
         `home-manager switch --flake ~/.config/home-manager` instead of editing them.
       - Secrets are managed with sops-nix; never print or decrypt them.
       - Prefer `rg`, `fd` and `ast-grep` for searching.
+
+      # Git
+
+      - Commit messages follow Conventional Commits 1.0.0 and https://cbea.ms/git-commit/:
+        `type(scope)!: imperative summary` (lowercase, no period, ~50 chars, max 72),
+        blank line, body wrapped at 72 explaining what and why, then trailers.
     '';
   };
 
