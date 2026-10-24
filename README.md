@@ -1,0 +1,102 @@
+# nix-config
+
+Nix flake + [home-manager](https://github.com/nix-community/home-manager)
+configuration for my Ubuntu machines. Everything in the home directory
+(CLI tools, shell, git, neovim, ghostty, starship, Claude Code, fonts)
+is declared here; apt only provides what needs root or system GPU drivers.
+
+## Layout
+
+```
+flake.nix          inputs and one homeConfiguration per machine (mkHome)
+home.nix           shared by every machine
+hosts/<host>.nix   per-machine settings (git email, sops, ...)
+programs/          one module per program
+pkgs/              local packages not in nixpkgs
+secrets/           sops-encrypted secrets (purple only)
+```
+
+| Configuration            | Machine          | Notes                       |
+| ------------------------ | ---------------- | --------------------------- |
+| `curantes@purple`        | personal laptop  | sops secrets, personal email |
+| `matthias.eliasson@work` | work laptop      | no sops                     |
+
+`home-manager switch` picks `$USER@$(hostname)`, then `$USER`, so the
+bare-username fallbacks select the right config on either machine.
+
+## Bootstrap a new machine
+
+1. System packages that stay on apt:
+
+   ```bash
+   sudo apt install git curl ghostty podman meld build-essential bubblewrap
+   ```
+
+   Ghostty comes from apt because Nix GUI apps need nixGL for OpenGL on
+   non-NixOS; `programs/ghostty.nix` only manages its config.
+   `bubblewrap` is used by the Claude Code sandbox.
+
+2. Install Nix (multi-user) and enable flakes:
+
+   ```bash
+   sh <(curl -L https://nixos.org/nix/install) --daemon
+   mkdir -p ~/.config/nix
+   echo 'experimental-features = nix-command flakes' > ~/.config/nix/nix.conf
+   ```
+
+   Open a new shell afterwards so `nix` is on `PATH`.
+
+3. Clone the repo. It is private and `gh` is not installed yet, so use a
+   temporary one:
+
+   ```bash
+   nix run nixpkgs#gh -- auth login
+   nix run nixpkgs#gh -- repo clone curantes/nix-config ~/.config/home-manager
+   ```
+
+4. **purple only:** restore the age key to `~/.config/sops/age/keys.txt`
+   from its offline backup (never commit it). Without it, sops-nix
+   cannot decrypt `secrets/secrets.yaml`.
+
+5. First activation (later runs just use `hms`):
+
+   ```bash
+   nix run home-manager -- switch --flake ~/.config/home-manager
+   ```
+
+   If it complains about existing files (`~/.bashrc`, `~/.profile`, ...),
+   move them aside or add `-b backup`. If the hostname has no
+   `user@host` entry, it falls back to the bare username.
+
+6. Log in again so the session picks up the new `PATH`, fonts and shell.
+   Run `gh auth login` again with the now-installed `gh`.
+
+## Day to day
+
+| Alias        | Does                                              |
+| ------------ | ------------------------------------------------- |
+| `hms`        | `home-manager switch --flake ~/.config/home-manager` |
+| `nfu`        | update flake inputs (`flake.lock`)                |
+| `hm-diff`    | package diff between the last two generations     |
+| `hml`        | list generations                                  |
+| `nix-clean`  | delete generations older than 7 days and GC       |
+
+New files must be `git add`ed before `hms` sees them: flakes only read
+tracked files.
+
+## Adding a machine
+
+1. Create `hosts/<host>.nix` (at least `programs.git.settings.user.email`).
+2. Add an entry in `flake.nix`:
+
+   ```nix
+   "<user>@<host>" = mkHome {
+     username = "<user>";
+     host = "<host>";
+   };
+   ```
+
+3. For sops on that machine: generate a key with `age-keygen`, add its
+   public key to `.sops.yaml`, run `sops updatekeys secrets/secrets.yaml`
+   on a machine that can already decrypt, and import
+   `../programs/sops.nix` from the host file.
