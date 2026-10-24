@@ -16,19 +16,6 @@ _: {
       "globstar"
       "checkjobs"
     ];
-
-    # Commands that run every time you open a new shell
-    initExtra = ''
-      # Ensure ~/.local/bin is always in PATH for interactive shells
-      if [[ ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
-        export PATH="$HOME/.local/bin:$PATH"
-      fi
-
-      # Source Home Manager session variables (crucial for Generic Linux PATH)
-      if [ -f "$HOME/.nix-profile/etc/profile.d/hm-session-vars.sh" ]; then
-        . "$HOME/.nix-profile/etc/profile.d/hm-session-vars.sh"
-      fi
-    '';
   };
 
   programs.fzf = {
@@ -91,12 +78,10 @@ _: {
     ll = "eza -la --icons";
     cat = "bat";
     g = "git";
-    vim = "nvim";
     update = "sudo apt update && sudo apt upgrade -y";
     alert = "notify-send --urgency=low -i \"$([ $? = 0 ] && echo terminal || echo error)\" \"$(history|tail -n1|sed -e 's/^\\s*[0-9]\\+\\s*//;s/[;&|]\\s*alert$//')\"";
 
-    # Previously set by bluefin-cli
-    ls = "eza";
+    # Previously set by bluefin-cli (ls = eza comes from programs.eza)
     grep = "ug";
     fgrep = "ug -F";
     egrep = "ug -E";
