@@ -18,6 +18,7 @@
     ./programs/claude-code.nix
     ./programs/catppuccin.nix
     ./programs/nh.nix
+    ./programs/sbx.nix
   ];
 
   home.stateVersion = "26.05";

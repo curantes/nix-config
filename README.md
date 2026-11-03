@@ -68,8 +68,17 @@ bare-username fallbacks select the right config on either machine.
    move them aside or add `-b backup`. If the hostname has no
    `user@host` entry, it falls back to the bare username.
 
-6. Log in again so the session picks up the new `PATH`, fonts and shell.
-   Run `gh auth login` again with the now-installed `gh`.
+6. Docker Sandboxes (`sbx`) needs KVM, and the Nix-installed `docker`
+   CLI talks to rootless podman's socket (`programs/sbx.nix`):
+
+   ```bash
+   sudo usermod -aG kvm "$USER"
+   systemctl --user enable --now podman.socket
+   ```
+
+7. Log in again so the session picks up the new `PATH`, fonts, shell
+   and `kvm` group. Run `gh auth login` again with the now-installed
+   `gh`, then `sbx login`.
 
 ## Day to day
 
