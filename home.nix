@@ -13,6 +13,7 @@
     ./programs/git.nix
     ./programs/neovim.nix
     ./programs/ghostty.nix
+    ./programs/gnome-shell.nix
     ./programs/starship.nix
     ./programs/claude-code.nix
     ./programs/catppuccin.nix
