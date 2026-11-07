@@ -3,6 +3,10 @@ _: {
     enable = true;
     enableBashIntegration = true;
 
+    # Run as a plain process: as a systemd user service, every
+    # `home-manager switch` stopped the service and closed all windows.
+    systemd.enable = false;
+
     # The nixpkgs package finds the host's OpenGL drivers through
     # targets.genericLinux.gpu (on by default with genericLinux), see
     # https://ghostty.org/docs/install/binary#nix
