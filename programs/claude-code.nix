@@ -144,6 +144,13 @@ in
       - Commit messages follow Conventional Commits 1.0.0 and https://cbea.ms/git-commit/:
         `type(scope)!: imperative summary` (lowercase, no period, ~50 chars, max 72),
         blank line, body wrapped at 72 explaining what and why, then trailers.
+
+      # Dependencies
+
+      - Renovate owns dependency PRs, including `[SECURITY]` PRs via
+        `vulnerabilityAlerts`. In Renovate-managed repos keep Dependabot
+        alerts on (Renovate reads them) and Dependabot security/version
+        updates off; never add a `.github/dependabot.yml`.
     '';
   };
 
