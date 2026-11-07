@@ -54,6 +54,8 @@ _: {
       ".direnv/"
       "node_modules/"
       "dist/"
+      # Claude Code per-user project settings
+      ".claude/settings.local.json"
     ];
   };
 }

@@ -88,14 +88,23 @@ in
       # user namespaces.
       sandbox = {
         enabled = true;
-        # Nix talks to the nix-daemon over a Unix socket, which the sandbox
-        # blocks, and git needs ~/.gitconfig, which the sandbox masks; these
-        # still go through the normal permission prompt.
+        # No dangerouslyDisableSandbox retries: a command the sandbox blocks
+        # fails and is reported, instead of silently rerunning outside it
+        # (in auto mode the classifier, not the user, approves that retry).
+        allowUnsandboxedCommands = false;
+        # Excluded commands always run outside the sandbox, so keep them
+        # narrow. These need the nix-daemon Unix socket, which the sandbox
+        # blocks; nix run/shell/develop are left out since they execute
+        # arbitrary code. Local git works sandboxed; only remote ops need
+        # network and the credential helper.
         excludedCommands = [
-          "nix *"
-          "nix-shell *"
+          "nix build *"
+          "nix flake *"
+          "nix eval *"
           "home-manager *"
-          "git *"
+          "git push *"
+          "git pull *"
+          "git fetch *"
         ];
       };
 
