@@ -79,7 +79,17 @@ in
           "Read(**/.env.*)"
           "Read(~/.ssh/**)"
           "Read(~/.gnupg/**)"
-          "Read(~/.config/sops/age/**)"
+          "Read(~/.config/sops/**)"
+          # Cluster, forge and registry credentials. Read rules also apply to
+          # sandboxed Bash commands. Keep kubeconfigs under ~/.kube: copies
+          # elsewhere (e.g. ~/Downloads) aren't covered.
+          "Read(~/.kube/**)"
+          "Read(~/.rancher/**)"
+          "Read(~/.terraform.d/**)"
+          "Read(~/.config/gh/**)"
+          "Read(~/.netrc)"
+          "Read(~/.docker/**)"
+          "Read(~/.config/containers/auth.json)"
         ];
       };
 
@@ -89,20 +99,26 @@ in
       # user namespaces.
       sandbox = {
         enabled = true;
+        # Refuse to start when bwrap or socat is missing, instead of running
+        # commands unsandboxed.
+        failIfUnavailable = true;
         # No dangerouslyDisableSandbox retries: a command the sandbox blocks
         # fails and is reported, instead of silently rerunning outside it
         # (in auto mode the classifier, not the user, approves that retry).
         allowUnsandboxedCommands = false;
-        # Excluded commands always run outside the sandbox, so keep them
-        # narrow. These need the nix-daemon Unix socket, which the sandbox
-        # blocks; nix run/shell/develop are left out since they execute
-        # arbitrary code. Local git works sandboxed; only remote ops need
-        # network and the credential helper.
+        # Excluded commands always run outside the sandbox, where the deny
+        # rules above don't apply, so keep them narrow. These need the
+        # nix-daemon Unix socket, which the sandbox blocks. Left out, to run
+        # by hand with `!`: nix run/shell/develop and home-manager (execute
+        # arbitrary code) and nix eval (--impure reads any file). The
+        # remaining nix commands still accept --impure, so review them when
+        # prompted. Local git works sandboxed; only remote ops need network
+        # and the credential helper.
         excludedCommands = [
           "nix build *"
-          "nix flake *"
-          "nix eval *"
-          "home-manager *"
+          "nix flake check *"
+          "nix flake update *"
+          "nix flake metadata *"
           "git push *"
           "git pull *"
           "git fetch *"
