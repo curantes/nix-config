@@ -1,4 +1,5 @@
-_: {
+{ flakeDir, ... }:
+{
   programs.bash = {
     enable = true;
     enableCompletion = true;
@@ -92,7 +93,7 @@ _: {
     # nh shows the package diff and asks before activating; the flake comes
     # from NH_HOME_FLAKE (programs/nh.nix).
     hms = "nh home switch --ask";
-    hme = "nvim ~/.config/home-manager"; # Quick open config in Neovim from anywhere
+    hme = "nvim ${flakeDir}"; # Quick open config in Neovim from anywhere
     hml = "home-manager generations"; # List all your active/past generations
 
     # --- Nix Maintenance & Cleanup ---
@@ -104,7 +105,7 @@ _: {
 
     # --- Nix Flake Management ---
     # Update all your flake inputs (dependencies) from anywhere
-    nfu = "nix flake update --flake ~/.config/home-manager";
+    nfu = "nix flake update --flake ${flakeDir}";
     # Update inputs, then review the diff and activate
     nup = "nfu && hms";
   };

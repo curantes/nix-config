@@ -1,4 +1,10 @@
-{ config, pkgs, ... }: {
+{
+  config,
+  pkgs,
+  flakeDir,
+  ...
+}:
+{
 
   programs.neovim = {
     enable = true;
@@ -30,6 +36,7 @@
     ];
   };
 
-  xdg.configFile."nvim".source =
-    config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.config/home-manager/programs/nvim";
+  # Symlink to the checkout, not the store, so lazy.nvim can write its
+  # lockfile and edits apply without a switch.
+  xdg.configFile."nvim".source = config.lib.file.mkOutOfStoreSymlink "${flakeDir}/programs/nvim";
 }

@@ -52,18 +52,25 @@
           user,
           system,
         }:
+        let
+          homeDirectory = "/home/${username}";
+        in
         home-manager.lib.homeManagerConfiguration {
           pkgs = pkgsFor.${system};
 
-          # Pass flake inputs down to all imported modules
-          extraSpecialArgs = { inherit inputs; };
+          # Extra arguments for all imported modules: the flake inputs and
+          # the path of this repo's checkout on the machine.
+          extraSpecialArgs = {
+            inherit inputs;
+            flakeDir = "${homeDirectory}/.config/home-manager";
+          };
 
           modules = [
             ./hosts/${host}.nix
             ./users/${user}.nix
             {
               home.username = username;
-              home.homeDirectory = "/home/${username}";
+              home.homeDirectory = homeDirectory;
             }
           ];
         };
