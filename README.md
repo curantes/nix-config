@@ -35,11 +35,11 @@ bare-username fallbacks select the right config on either machine.
 1. System packages that stay on apt:
 
    ```bash
-   sudo apt install git curl ghostty podman meld build-essential bubblewrap
+   sudo apt install git curl podman meld build-essential bubblewrap
    ```
 
-   Ghostty comes from apt because Nix GUI apps need nixGL for OpenGL on
-   non-NixOS; `programs/ghostty.nix` only manages its config.
+   Ghostty is not on this list: it is installed from nixpkgs by
+   `programs/ghostty.nix` (see the GPU step after the first activation).
    `bubblewrap` is used by the Claude Code sandbox.
 
 2. Install Nix (multi-user) and enable flakes:
@@ -73,6 +73,11 @@ bare-username fallbacks select the right config on either machine.
    If it complains about existing files (`~/.bashrc`, `~/.profile`, ...),
    move them aside or add `-b backup`. If the hostname has no
    `user@host` entry, it falls back to the bare username.
+
+   Nix GUI apps such as Ghostty need the host's OpenGL drivers linked
+   to `/run/opengl-driver`. When that is missing or outdated, the
+   activation prints a `sudo .../non-nixos-gpu-setup` command; run it
+   once.
 
 6. Docker Sandboxes (`sbx`) needs KVM, and the Nix-installed `docker`
    CLI talks to rootless podman's socket (`programs/sbx.nix`):
