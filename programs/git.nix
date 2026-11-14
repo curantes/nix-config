@@ -16,7 +16,8 @@ _: {
 
     # Modern settings structure (replaces the older extraConfig style)
     settings = {
-      # user.name comes from users/, user.email from hosts/
+      # user.name comes from users/, user.email from hosts/ or from
+      # ~/.config/git/config.local (see includes below)
       # Refuse to commit without an explicit user.email instead of guessing
       # one from user@hostname.
       user.useConfigOnly = true;
@@ -45,6 +46,10 @@ _: {
         lg = "log --color --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset' --abbrev-commit";
       };
     };
+
+    # Unmanaged, per-machine overrides that must stay out of this repo
+    # (e.g. the work email). Git skips the file when it doesn't exist.
+    includes = [ { path = "~/.config/git/config.local"; } ];
 
     # Smart global ignore list
     ignores = [

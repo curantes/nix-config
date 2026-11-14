@@ -18,6 +18,7 @@ profiles/          bundles of programs a host opts into
   desktop.nix        ghostty, GNOME extensions, fonts, clipboard
   dev.nix            Claude Code, Docker Sandboxes
 programs/          one module per program
+.githooks/         pre-commit secret scan (gitleaks)
 pkgs/              local packages not in nixpkgs (`nix build .#cship`)
 secrets/           sops-encrypted secrets (purple only)
 ```
@@ -91,6 +92,22 @@ bare-username fallbacks select the right config on either machine.
    and `kvm` group. Run `gh auth login` again with the now-installed
    `gh`, then `sbx login`.
 
+8. Enable the secret-scanning pre-commit hook for this clone:
+
+   ```bash
+   git -C ~/.config/home-manager config core.hooksPath .githooks
+   ```
+
+   It runs `gitleaks` on staged changes and blocks the commit when it
+   finds a credential.
+
+9. **work only:** employer-specific values stay out of this repo. Set
+   the git email in an unmanaged file that `programs/git.nix` includes:
+
+   ```bash
+   git config --file ~/.config/git/config.local user.email "<work address>"
+   ```
+
 ## Day to day
 
 | Alias        | Does                                              |
@@ -114,7 +131,8 @@ a change to shared modules to catch breakage on the other machine.
 1. Create `hosts/<host>.nix`: import the profiles it needs
    (`../profiles/base.nix` always; skip `desktop.nix` on a headless
    machine), set `home.stateVersion` to the current release and set
-   `programs.git.settings.user.email`.
+   `programs.git.settings.user.email` (or leave it out and use
+   `~/.config/git/config.local` when the address must not be committed).
 2. Add an entry to `homes` in `flake.nix`:
 
    ```nix

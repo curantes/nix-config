@@ -32,6 +32,7 @@
     nixfmt
     ugrep
     trivy
+    gitleaks # used by .githooks/pre-commit
 
     # Rust rewrites; findutils/diffutils shadow GNU find/xargs/diff/cmp,
     # coreutils binaries are prefixed (uutils-ls, ...) and don't

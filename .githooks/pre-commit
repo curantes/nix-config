@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Refuse to commit staged changes that contain secrets.
+# Enable once per clone: git config core.hooksPath .githooks
+set -euo pipefail
+
+if ! command -v gitleaks >/dev/null; then
+  echo "pre-commit: gitleaks not found (installed by profiles/base.nix)." >&2
+  echo "Run the first home-manager switch, or commit with --no-verify." >&2
+  exit 1
+fi
+
+exec gitleaks git --pre-commit --staged --redact --no-banner
