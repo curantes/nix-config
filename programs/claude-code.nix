@@ -125,6 +125,14 @@ in
         ];
       };
 
+      # Plugins, fetched and updated by Claude Code from the marketplace repo.
+      # Their hooks and MCP servers run outside the sandbox.
+      extraKnownMarketplaces.mattpocock.source = {
+        source = "github";
+        repo = "mattpocock/skills";
+      };
+      enabledPlugins."mattpocock-skills@mattpocock" = true;
+
       hooks.PostToolUse = [
         {
           matcher = "Edit|Write";
