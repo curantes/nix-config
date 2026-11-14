@@ -15,7 +15,7 @@ hosts/<host>.nix   per-machine: profiles to import, stateVersion, git
 users/<user>.nix   per-person: git name, ...
 profiles/          bundles of programs a host opts into
   base.nix           shell, git, neovim, starship, CLI tools (every host)
-  desktop.nix        ghostty, GNOME extensions, fonts, clipboard
+  desktop.nix        ghostty, zed, GNOME extensions, fonts, clipboard
   dev.nix            Claude Code, Docker Sandboxes
 programs/          one module per program
 .githooks/         pre-commit secret scan (gitleaks)

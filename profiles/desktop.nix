@@ -1,10 +1,11 @@
-# Machines with a graphical GNOME session: terminal, shell extensions,
-# fonts and clipboard tools.
+# Machines with a graphical GNOME session: terminal, editor, shell
+# extensions, fonts and clipboard tools.
 { pkgs, ... }:
 {
   imports = [
     ../programs/ghostty.nix
     ../programs/gnome-shell.nix
+    ../programs/zed.nix
   ];
 
   home.packages = with pkgs; [
