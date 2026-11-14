@@ -1,5 +1,5 @@
-# Shared by every host; username and host-specific modules come from
-# mkHome in flake.nix.
+# Baseline for every host: shell, git, editor, prompt and CLI tools.
+# Nothing here needs a graphical session.
 {
   config,
   pkgs,
@@ -8,30 +8,22 @@
 
 {
   imports = [
-    ./programs/shell.nix
-    ./programs/gh.nix
-    ./programs/git.nix
-    ./programs/neovim.nix
-    ./programs/ghostty.nix
-    ./programs/gnome-shell.nix
-    ./programs/starship.nix
-    ./programs/claude-code.nix
-    ./programs/catppuccin.nix
-    ./programs/nh.nix
-    ./programs/sbx.nix
+    ../programs/shell.nix
+    ../programs/gh.nix
+    ../programs/git.nix
+    ../programs/neovim.nix
+    ../programs/starship.nix
+    # Also themes the CLI tools above (bat, delta, fzf, starship, ...).
+    ../programs/catppuccin.nix
+    ../programs/nh.nix
   ];
 
   home.stateVersion = "26.05";
 
-  # Core Packages for your environment
   home.packages = with pkgs; [
     # Encryption tools
     age
     sops
-
-    # Clipboard support (Global)
-    xclip
-    wl-clipboard
 
     # Global CLI tools
     glow
@@ -48,17 +40,11 @@
     uutils-coreutils
     uutils-findutils
     uutils-diffutils
-
-    # Nerd Fonts
-    nerd-fonts.ubuntu
-    nerd-fonts.ubuntu-mono
   ];
 
   home.sessionPath = [
     "${config.home.homeDirectory}/.local/bin"
   ];
-
-  fonts.fontconfig.enable = true;
 
   targets.genericLinux.enable = true;
   programs.home-manager.enable = true;

@@ -38,8 +38,8 @@
           # Pass flake inputs down to all imported modules
           extraSpecialArgs = { inherit inputs; };
 
+          # The host file picks its profiles/ and extra programs/.
           modules = [
-            ./home.nix
             ./hosts/${host}.nix
             {
               home.username = username;
@@ -64,5 +64,12 @@
         curantes = homeConfigurations."curantes@purple";
         "matthias.eliasson" = homeConfigurations."matthias.eliasson@work";
       };
+
+      # `nix flake check` builds every host, so a change made on one
+      # machine can't silently break the other. Only user@host entries:
+      # the bare-username aliases are the same derivations.
+      checks.${system} = nixpkgs.lib.mapAttrs' (
+        name: cfg: nixpkgs.lib.nameValuePair "home-${name}" cfg.activationPackage
+      ) (nixpkgs.lib.filterAttrs (name: _: nixpkgs.lib.hasInfix "@" name) homeConfigurations);
     };
 }

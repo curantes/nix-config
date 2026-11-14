@@ -8,9 +8,12 @@ is declared here; apt only provides what needs root or system GPU drivers.
 ## Layout
 
 ```
-flake.nix          inputs and one homeConfiguration per machine (mkHome)
-home.nix           shared by every machine
-hosts/<host>.nix   per-machine settings (git email, sops, ...)
+flake.nix          inputs, one homeConfiguration per machine (mkHome), checks
+hosts/<host>.nix   per-machine: which profiles to import, git email, sops, ...
+profiles/          bundles of programs a host opts into
+  base.nix           shell, git, neovim, starship, CLI tools (every host)
+  desktop.nix        ghostty, GNOME extensions, fonts, clipboard
+  dev.nix            Claude Code, Docker Sandboxes
 programs/          one module per program
 pkgs/              local packages not in nixpkgs
 secrets/           sops-encrypted secrets (purple only)
@@ -95,9 +98,14 @@ timer.
 New files must be `git add`ed before `hms` sees them: flakes only read
 tracked files.
 
+`nix flake check` builds every machine's configuration, so run it after
+a change to shared modules to catch breakage on the other machine.
+
 ## Adding a machine
 
-1. Create `hosts/<host>.nix` (at least `programs.git.settings.user.email`).
+1. Create `hosts/<host>.nix`: import the profiles it needs
+   (`../profiles/base.nix` always; skip `desktop.nix` on a headless
+   machine) and set `programs.git.settings.user.email`.
 2. Add an entry in `flake.nix`:
 
    ```nix
