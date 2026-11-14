@@ -28,10 +28,7 @@
       inherit (nixpkgs) lib;
 
       # Every system a host may use; add one here before using it in mkHome.
-      forAllSystems = lib.genAttrs [
-        "x86_64-linux"
-        "aarch64-linux"
-      ];
+      forAllSystems = lib.genAttrs [ "x86_64-linux" ];
 
       pkgsFor = forAllSystems (
         system:
