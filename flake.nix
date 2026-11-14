@@ -19,57 +19,97 @@
 
   outputs =
     {
+      self,
       nixpkgs,
       home-manager,
       ...
     }@inputs:
     let
-      system = "x86_64-linux";
-      pkgs = import nixpkgs {
-        inherit system;
-        config.allowUnfree = true;
-      };
+      inherit (nixpkgs) lib;
 
+      # Every system a host may use; add one here before using it in mkHome.
+      forAllSystems = lib.genAttrs [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
+
+      pkgsFor = forAllSystems (
+        system:
+        import nixpkgs {
+          inherit system;
+          config.allowUnfree = true;
+          overlays = [ self.overlays.default ];
+        }
+      );
+
+      # username: login name on the machine
+      # host:     hosts/<host>.nix, picks profiles and machine settings
+      # user:     users/<user>.nix, the person behind the login
       mkHome =
-        { username, host }:
+        {
+          username,
+          host,
+          user,
+          system,
+        }:
         home-manager.lib.homeManagerConfiguration {
-          inherit pkgs;
+          pkgs = pkgsFor.${system};
 
           # Pass flake inputs down to all imported modules
           extraSpecialArgs = { inherit inputs; };
 
-          # The host file picks its profiles/ and extra programs/.
           modules = [
             ./hosts/${host}.nix
+            ./users/${user}.nix
             {
               home.username = username;
               home.homeDirectory = "/home/${username}";
             }
           ];
         };
-    in
-    rec {
-      formatter.${system} = pkgs.nixfmt-tree;
 
-      # `home-manager switch` picks "$USER@$(hostname)", then "$USER".
-      homeConfigurations = {
-        "curantes@purple" = mkHome {
+      # One entry per machine, keyed "<username>@<hostname>".
+      homes = {
+        "curantes@purple" = {
           username = "curantes";
           host = "purple";
+          user = "matthias";
+          system = "x86_64-linux";
         };
-        "matthias.eliasson@work" = mkHome {
+        "matthias.eliasson@work" = {
           username = "matthias.eliasson";
           host = "work";
+          user = "matthias";
+          system = "x86_64-linux";
         };
-        curantes = homeConfigurations."curantes@purple";
-        "matthias.eliasson" = homeConfigurations."matthias.eliasson@work";
+      };
+    in
+    {
+      formatter = forAllSystems (system: pkgsFor.${system}.nixfmt-tree);
+
+      # Local packages not in nixpkgs, available to modules as pkgs.<name>.
+      overlays.default = final: _prev: {
+        cship = final.callPackage ./pkgs/cship.nix { };
+      };
+
+      # `nix build .#cship` tests a version bump without a full switch.
+      packages = forAllSystems (system: {
+        inherit (pkgsFor.${system}) cship;
+      });
+
+      # `home-manager switch` picks "$USER@$(hostname)", then "$USER".
+      homeConfigurations = lib.mapAttrs (_: mkHome) homes // {
+        curantes = self.homeConfigurations."curantes@purple";
+        "matthias.eliasson" = self.homeConfigurations."matthias.eliasson@work";
       };
 
       # `nix flake check` builds every host, so a change made on one
-      # machine can't silently break the other. Only user@host entries:
-      # the bare-username aliases are the same derivations.
-      checks.${system} = nixpkgs.lib.mapAttrs' (
-        name: cfg: nixpkgs.lib.nameValuePair "home-${name}" cfg.activationPackage
-      ) (nixpkgs.lib.filterAttrs (name: _: nixpkgs.lib.hasInfix "@" name) homeConfigurations);
+      # machine can't silently break the other.
+      checks = forAllSystems (
+        system:
+        lib.mapAttrs' (
+          name: _: lib.nameValuePair "home-${name}" self.homeConfigurations.${name}.activationPackage
+        ) (lib.filterAttrs (_: home: home.system == system) homes)
+      );
     };
 }

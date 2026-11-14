@@ -1,6 +1,7 @@
 { lib, pkgs, ... }:
 let
-  cship = pkgs.callPackage ../pkgs/cship.nix { };
+  # From the flake overlay (pkgs/cship.nix).
+  inherit (pkgs) cship;
 
   # PostToolUse hook: format .nix files Claude edits. On a parse error, exit 2
   # feeds nixfmt's message back to Claude so it fixes the syntax.

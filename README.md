@@ -8,14 +8,17 @@ is declared here; apt only provides what needs root or system GPU drivers.
 ## Layout
 
 ```
-flake.nix          inputs, one homeConfiguration per machine (mkHome), checks
-hosts/<host>.nix   per-machine: which profiles to import, git email, sops, ...
+flake.nix          inputs, one homeConfiguration per machine (mkHome),
+                   overlay + packages for pkgs/, checks
+hosts/<host>.nix   per-machine: profiles to import, stateVersion, git
+                   email, sops, ...
+users/<user>.nix   per-person: git name, ...
 profiles/          bundles of programs a host opts into
   base.nix           shell, git, neovim, starship, CLI tools (every host)
   desktop.nix        ghostty, GNOME extensions, fonts, clipboard
   dev.nix            Claude Code, Docker Sandboxes
 programs/          one module per program
-pkgs/              local packages not in nixpkgs
+pkgs/              local packages not in nixpkgs (`nix build .#cship`)
 secrets/           sops-encrypted secrets (purple only)
 ```
 
@@ -105,13 +108,16 @@ a change to shared modules to catch breakage on the other machine.
 
 1. Create `hosts/<host>.nix`: import the profiles it needs
    (`../profiles/base.nix` always; skip `desktop.nix` on a headless
-   machine) and set `programs.git.settings.user.email`.
-2. Add an entry in `flake.nix`:
+   machine), set `home.stateVersion` to the current release and set
+   `programs.git.settings.user.email`.
+2. Add an entry to `homes` in `flake.nix`:
 
    ```nix
-   "<user>@<host>" = mkHome {
-     username = "<user>";
-     host = "<host>";
+   "<username>@<host>" = {
+     username = "<username>";   # login name
+     host = "<host>";           # hosts/<host>.nix
+     user = "matthias";         # users/<user>.nix
+     system = "x86_64-linux";
    };
    ```
 
@@ -119,3 +125,9 @@ a change to shared modules to catch breakage on the other machine.
    public key to `.sops.yaml`, run `sops updatekeys secrets/secrets.yaml`
    on a machine that can already decrypt, and import
    `../programs/sops.nix` from the host file.
+
+## Adding a person
+
+Create `users/<user>.nix` with what follows the person rather than the
+machine (at least `programs.git.settings.user.name`) and reference it as
+`user` in their `homes` entries.

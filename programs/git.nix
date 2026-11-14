@@ -16,8 +16,7 @@ _: {
 
     # Modern settings structure (replaces the older extraConfig style)
     settings = {
-      # user.email is set per host in hosts/
-      user.name = "Matthias Eliasson";
+      # user.name comes from users/, user.email from hosts/
       # Refuse to commit without an explicit user.email instead of guessing
       # one from user@hostname.
       user.useConfigOnly = true;
