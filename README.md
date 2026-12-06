@@ -19,6 +19,7 @@ profiles/          bundles of programs a host opts into
   dev.nix            Claude Code, Docker Sandboxes
 programs/          one module per program
 .github/           CI: `nix flake check` on PRs and pushes
+renovate.json      weekly flake.lock update PR
 pkgs/              local packages not in nixpkgs (`nix build .#cship`)
 secrets/           sops-encrypted secrets (purple only)
 ```
@@ -127,6 +128,7 @@ bare-username fallbacks select the right config on either machine.
 | ------------ | ------------------------------------------------- |
 | `hms`        | `nh home switch --ask`: build, show package diff, confirm |
 | `nfu`        | update flake inputs (`flake.lock`)                |
+| `nup`        | `nfu`, then `hms`                                 |
 | `hml`        | list generations                                  |
 | `nix-clean`  | `nh clean user`: keep 7 days / last 5 generations, GC |
 
@@ -139,6 +141,24 @@ tracked files.
 `nix flake check` builds every machine's configuration, so run it after
 a change to shared modules to catch breakage on the other machine. CI
 (`.github/workflows/check.yml`) runs it on every PR and push to `main`.
+
+## Updates
+
+Renovate (`renovate.json`) opens a PR every Monday that refreshes
+`flake.lock`, and keeps the GitHub Actions in the workflow pinned and
+current. Merge it once the check is green, then on each machine:
+
+```bash
+git pull && hms
+```
+
+Every machine that pulls gets the same versions. `nup` still works for
+an update you need right away; commit and push `flake.lock` afterwards
+so the other machine follows.
+
+Not covered by Renovate: neovim plugins (`programs/nvim/lazy-lock.json`,
+update with `:Lazy update`) and `pkgs/cship.nix` (see the bump note in
+the file).
 
 ## Adding a machine
 
