@@ -16,8 +16,14 @@
     # Also themes the CLI tools above (bat, delta, fzf, starship, ...).
     ../programs/catppuccin.nix
     ../programs/nh.nix
+    ../programs/nix.nix
+    ../programs/ssh.nix
     ../programs/leak-guard.nix
   ];
+
+  # Hooks are installed everywhere so repos' own hooks keep running; which
+  # remotes are guarded is up to the host (programs.leak-guard.guardedRemotes).
+  programs.leak-guard.enable = true;
 
   home.packages = with pkgs; [
     # Encryption tools
@@ -33,7 +39,6 @@
     nixfmt
     ugrep
     trivy
-    gitleaks # used by programs/leak-guard.nix
 
     # Rust rewrites; findutils/diffutils shadow GNU find/xargs/diff/cmp,
     # coreutils binaries are prefixed (uutils-ls, ...) and don't

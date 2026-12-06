@@ -1,7 +1,6 @@
 {
   config,
   pkgs,
-  flakeDir,
   ...
 }:
 {
@@ -36,7 +35,12 @@
     ];
   };
 
-  # Symlink to the checkout, not the store, so lazy.nvim can write its
-  # lockfile and edits apply without a switch.
-  xdg.configFile."nvim".source = config.lib.file.mkOutOfStoreSymlink "${flakeDir}/programs/nvim";
+  # With a checkout, symlink to it instead of the store, so lazy.nvim can
+  # write its lockfile and edits apply without a switch. Without one the
+  # config is read-only: plugins stay at the versions in lazy-lock.json.
+  xdg.configFile."nvim".source =
+    if config.nix-config.checkout != null then
+      config.lib.file.mkOutOfStoreSymlink "${config.nix-config.checkout}/programs/nvim"
+    else
+      ./nvim;
 }

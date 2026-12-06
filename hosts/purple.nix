@@ -1,21 +1,66 @@
-# Personal laptop.
-{ lib, ... }:
+# Personal laptop: the shared modules (flake.nix) plus what is personal.
+{ config, lib, ... }:
 {
-  imports = [
-    ../profiles/base.nix
-    ../profiles/desktop.nix
-    ../profiles/dev.nix
-    ../programs/sops.nix
-  ];
+  imports = [ ../programs/sops.nix ];
 
   # Release this machine was first installed with; don't bump it.
   home.stateVersion = "26.05";
 
-  programs.git.settings.user.email = "matthias.eliasson@gmail.com";
+  # This machine has the writable checkout of nix-config.
+  nix-config.checkout = "${config.xdg.configHome}/home-manager";
 
-  # Auto mode classifier context. It names personal repositories, so it stays
-  # on this host instead of in programs/claude-code.nix. Switching replaces
-  # the live lists with this file; after Claude Code changes them, re-export:
-  #   jq .autoMode ~/.claude/settings.json > hosts/purple-auto-mode.json
-  programs.claude-code.settings.autoMode = lib.importJSON ./purple-auto-mode.json;
+  programs.git = {
+    settings.user.email = "matthias.eliasson@gmail.com";
+    signing.key = "${config.home.homeDirectory}/.ssh/id_ed25519.pub";
+  };
+
+  # My public repos: commits and pushes there go through gitleaks.
+  programs.leak-guard.guardedRemotes = [
+    "git@github.com:curantes/**"
+    "https://github.com/curantes/**"
+  ];
+
+  # Sync shell history; the encryption key comes from sops, linked where
+  # Atuin looks for it by default.
+  programs.atuin.settings = {
+    auto_sync = true;
+    sync_frequency = "5m";
+    sync_address = "https://api.atuin.sh";
+  };
+  sops.secrets.atuin_key.path = "${config.xdg.dataHome}/atuin/key";
+
+  programs.claude-code = {
+    settings = {
+      # Auto mode classifier context. It names personal repositories.
+      # Switching replaces the live lists with this file; after Claude Code
+      # changes them, re-export:
+      #   jq .autoMode ~/.claude/settings.json > hosts/purple-auto-mode.json
+      autoMode = lib.importJSON ./purple-auto-mode.json;
+
+      # Plugins, fetched and updated by Claude Code from the marketplace
+      # repo. Their hooks and MCP servers run outside the sandbox.
+      extraKnownMarketplaces.mattpocock.source = {
+        source = "github";
+        repo = "mattpocock/skills";
+      };
+      enabledPlugins."mattpocock-skills@mattpocock" = true;
+    };
+
+    context = lib.mkAfter ''
+      - Secrets are managed with sops-nix; never print or decrypt them.
+
+      # Git
+
+      - Commit messages follow Conventional Commits 1.0.0 and https://cbea.ms/git-commit/:
+        `type(scope)!: imperative summary` (lowercase, no period, ~50 chars, max 72),
+        blank line, body wrapped at 72 explaining what and why, then trailers.
+
+      # Dependencies
+
+      - Renovate owns dependency PRs, including `[SECURITY]` PRs via
+        `vulnerabilityAlerts`. In Renovate-managed repos keep Dependabot
+        alerts on (Renovate reads them) and Dependabot security/version
+        updates off; never add a `.github/dependabot.yml`.
+    '';
+  };
 }
