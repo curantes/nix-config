@@ -61,7 +61,24 @@
         "catppuccin": "catppuccin",
         "home-manager": "home-manager",
         "nixpkgs": "nixpkgs",
+        "sbx-config": "sbx-config",
         "sops-nix": "sops-nix"
+      }
+    },
+    "sbx-config": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796580619,
+        "narHash": "sha256-aCLJtJoblkrxDE1l3bfl6ZW43oaOHop74rHWSAKET4g=",
+        "owner": "curantes",
+        "repo": "sbx-config",
+        "rev": "476361f17bdf10feee47f718e89435d51433c383",
+        "type": "github"
+      },
+      "original": {
+        "owner": "curantes",
+        "repo": "sbx-config",
+        "type": "github"
       }
     },
     "sops-nix": {
