@@ -12,14 +12,19 @@ repo=${1:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}
 visibility=$(gh api "repos/$repo" --jq .visibility)
 echo "Applying settings to $repo ($visibility)"
 
-# Rebase merges only: keeps each Conventional Commit on main and the history
-# linear. Merged branches are deleted. No auto-merge: Renovate PRs are
-# reviewed (nixos-unstable can build fine and still change behaviour).
+# Squash merges only: one commit per PR, which GitHub signs, so main stays
+# linear and passes required_signatures (a rebase merge rewrites commits
+# and drops their signatures). The PR title is the Conventional Commit
+# summary; the branch's commit messages, trailers included, are the body.
+# Merged branches are deleted. No auto-merge: Renovate PRs are reviewed
+# (nixos-unstable can build fine and still change behaviour).
 gh api -X PATCH "repos/$repo" --silent --input - <<'EOF'
 {
   "allow_merge_commit": false,
-  "allow_squash_merge": false,
-  "allow_rebase_merge": true,
+  "allow_squash_merge": true,
+  "allow_rebase_merge": false,
+  "squash_merge_commit_title": "PR_TITLE",
+  "squash_merge_commit_message": "COMMIT_MESSAGES",
   "allow_auto_merge": false,
   "delete_branch_on_merge": true,
   "has_projects": false,

@@ -178,6 +178,12 @@ It needs `programs.git.signing.allowedSigners`, or git reports every
 SSH-signed commit as unsigned. Add a new signing key there too, in the
 same change that registers it on GitHub.
 
+On `main` every commit is a squash merge that GitHub signs, and the
+ruleset requires signatures there. GitHub's rebase merge can't be used:
+it rewrites the commits and drops their signatures. Vigilant mode
+(GitHub settings, SSH and GPG keys) marks unsigned commits by me as
+Unverified everywhere.
+
 ## Updates
 
 Renovate (`renovate.json`) opens a PR every Monday that refreshes
@@ -261,8 +267,9 @@ scripts/apply-repo-settings.sh
 ```
 
 - `main` ruleset: no deletion or force-push, changes only by PR with
-  `flake-check` green and up to date, linear history, rebase merges
-  only, no bypass. To push past it in an emergency, disable the ruleset
+  `flake-check` green and up to date, linear history, signed commits,
+  squash merges only (title = PR title, so it must be a Conventional
+  Commit), no bypass. To push past it in an emergency, disable the ruleset
   in the web UI and re-run the script afterwards.
 - Merged branches are deleted; no auto-merge, so Renovate PRs are
   reviewed.
