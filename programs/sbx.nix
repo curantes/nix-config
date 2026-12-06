@@ -19,8 +19,10 @@ in
   #
   # The docker CLI talks to rootless podman (apt) through its API socket,
   # so `docker build` works for sbx templates without a root daemon.
-  # No buildx plugin on purpose: podman's API has no BuildKit, and the
-  # CLI falls back to the classic builder without it.
+  # nixpkgs' docker-client bundles the buildx plugin. Podman's API has no
+  # BuildKit, so buildx runs it in a container (docker-container driver)
+  # and sbx-config's build.sh loads the result with --load. BuildKit is
+  # what reads the Dockerfiles' pinned `# syntax=` frontend.
   home.packages = [
     pkgs.docker-sbx
     pkgs.docker-client
