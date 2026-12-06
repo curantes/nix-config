@@ -16,6 +16,7 @@
     # Also themes the CLI tools above (bat, delta, fzf, starship, ...).
     ../programs/catppuccin.nix
     ../programs/nh.nix
+    ../programs/leak-guard.nix
   ];
 
   home.packages = with pkgs; [
@@ -32,7 +33,7 @@
     nixfmt
     ugrep
     trivy
-    gitleaks # used by .githooks/pre-commit
+    gitleaks # used by programs/leak-guard.nix
 
     # Rust rewrites; findutils/diffutils shadow GNU find/xargs/diff/cmp,
     # coreutils binaries are prefixed (uutils-ls, ...) and don't

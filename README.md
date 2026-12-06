@@ -18,7 +18,6 @@ profiles/          bundles of programs a host opts into
   desktop.nix        ghostty, zed, GNOME extensions, fonts, clipboard
   dev.nix            Claude Code, Docker Sandboxes
 programs/          one module per program
-.githooks/         pre-commit secret scan (gitleaks)
 pkgs/              local packages not in nixpkgs (`nix build .#cship`)
 secrets/           sops-encrypted secrets (purple only)
 ```
@@ -92,14 +91,27 @@ bare-username fallbacks select the right config on either machine.
    and `kvm` group. Run `gh auth login` again with the now-installed
    `gh`, then `sbx login`.
 
-8. Enable the secret-scanning pre-commit hook for this clone:
+8. Create the leak-guard denylist. `programs/leak-guard.nix` installs a
+   global git hook that runs `gitleaks` on staged changes, commit
+   messages and pushed commits in repos whose remote is under
+   `github.com/curantes/`. Without the denylist those repos refuse to
+   commit and push. It is a gitleaks config kept outside every repo, so
+   the names it protects are never committed:
 
-   ```bash
-   git -C ~/.config/home-manager config core.hooksPath .githooks
+   ```toml
+   # ~/.config/git/leak-denylist.toml
+   [extend]
+   useDefault = true # keep gitleaks' built-in credential rules
+
+   [[rules]]
+   id = "private-names"
+   description = "Names that must never reach a public repo"
+   regex = '''(?i)\b(name-one|name-two)\b'''
    ```
 
-   It runs `gitleaks` on staged changes and blocks the commit when it
-   finds a credential.
+   Don't set `core.hooksPath` in a clone: a repo-level value overrides
+   the global one and disables the guard. To opt a single repo out, run
+   `git config leakguard.enabled false` in it.
 
 9. **work only:** employer-specific values stay out of this repo. Set
    the git email in an unmanaged file that `programs/git.nix` includes:
