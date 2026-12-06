@@ -15,6 +15,11 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Docker Sandboxes baseline and templates; only bin/sbx-claude is used.
+    sbx-config = {
+      url = "github:curantes/sbx-config";
+      flake = false;
+    };
   };
 
   outputs =
@@ -24,6 +29,7 @@
       home-manager,
       catppuccin,
       sops-nix,
+      sbx-config,
       ...
     }:
     let
@@ -81,7 +87,12 @@
           ];
         };
         desktop = ./profiles/desktop.nix;
-        dev = ./profiles/dev.nix;
+        dev = {
+          imports = [ ./profiles/dev.nix ];
+          # Passed as a module argument, so flakes that import dev don't
+          # need sbx-config as an input of their own.
+          _module.args.sbx-config = sbx-config;
+        };
       };
 
       # A home-manager configuration with this flake's nixpkgs (unfree

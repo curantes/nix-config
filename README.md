@@ -108,7 +108,10 @@ until a host sets a key. Hosts opt in.
 
 7. Log in again so the session picks up the new `PATH`, fonts, shell
    and `kvm` group. Run `gh auth login` again with the now-installed
-   `gh`, then `sbx login`.
+   `gh`, then `sbx login`. Apply the hardened sbx baseline once with
+   [sbx-config](https://github.com/curantes/sbx-config)'s
+   `policy/apply.sh`; after that, `sc` (`sbx-claude`) starts or resumes
+   a clone-mode Claude sandbox for the repository you're in.
 
 8. Create the leak-guard denylist. `programs/leak-guard.nix` installs a
    global git hook that runs `gitleaks` on staged changes, commit
