@@ -172,10 +172,11 @@ pushing; this rewrites every commit after the base:
 git resign origin/main   # rebase --force-rebase --gpg-sign
 ```
 
-`programs.leak-guard.requireSignedPush` makes the pre-push hook refuse
-commits to guarded remotes that git can't verify. It needs
-`programs.git.signing.allowedSigners`, or git reports every SSH-signed
-commit as unsigned.
+`programs.leak-guard.requireSignedPush` (on for purple) makes the
+pre-push hook refuse commits to guarded remotes that git can't verify.
+It needs `programs.git.signing.allowedSigners`, or git reports every
+SSH-signed commit as unsigned. Add a new signing key there too, in the
+same change that registers it on GitHub.
 
 ## Updates
 
