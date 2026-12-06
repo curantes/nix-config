@@ -1,7 +1,13 @@
-{ lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
-  # From the flake overlay (pkgs/cship.nix).
-  inherit (pkgs) cship;
+  # Built here rather than taken from the flake overlay, so the module works
+  # in flakes that import it without applying the overlay.
+  cship = pkgs.callPackage ../pkgs/cship.nix { };
 
   # PostToolUse hook: format .nix files Claude edits. On a parse error, exit 2
   # feeds nixfmt's message back to Claude so it fixes the syntax.
@@ -165,13 +171,17 @@ in
         ++ ghReadOnly;
       };
 
-      # Plugins, fetched and updated by Claude Code from the marketplace repo.
-      # Their hooks and MCP servers run outside the sandbox.
-      extraKnownMarketplaces.mattpocock.source = {
-        source = "github";
-        repo = "mattpocock/skills";
+      # Claude's commits stay unsigned: in the sandbox the signing key is
+      # unreadable, and a FIDO key would wait for a touch. Re-sign them with
+      # `git resign <base>` before pushing (programs/git.nix). Plugins are
+      # left to hosts: their hooks and MCP servers run outside the sandbox.
+      env = {
+        GIT_CONFIG_COUNT = "2";
+        GIT_CONFIG_KEY_0 = "commit.gpgSign";
+        GIT_CONFIG_VALUE_0 = "false";
+        GIT_CONFIG_KEY_1 = "tag.gpgSign";
+        GIT_CONFIG_VALUE_1 = "false";
       };
-      enabledPlugins."mattpocock-skills@mattpocock" = true;
 
       hooks.PostToolUse = [
         {
@@ -193,29 +203,18 @@ in
       extensionToLanguage.".nix" = "nix";
     };
 
-    # Global ~/.claude/CLAUDE.md: keep it short, it is loaded into every session.
+    # Global ~/.claude/CLAUDE.md: keep it short, it is loaded into every
+    # session. Hosts append their own conventions with lib.mkAfter.
     context = ''
       # Environment
 
-      - Ubuntu with Nix + home-manager (flake at ~/.config/home-manager).
+      - Ubuntu with Nix + home-manager (flake at ${config.programs.nh.homeFlake}).
       - Dotfiles under ~/.config are mostly read-only symlinks into /nix/store:
-        change the matching module in ~/.config/home-manager/programs/ and run
-        `home-manager switch --flake ~/.config/home-manager` instead of editing them.
-      - Secrets are managed with sops-nix; never print or decrypt them.
+        change the module that declares them (in that flake, or in the
+        nix-config modules it imports) and run `nh home switch` instead of
+        editing them.
       - Prefer `rg`, `fd` and `ast-grep` for searching.
-
-      # Git
-
-      - Commit messages follow Conventional Commits 1.0.0 and https://cbea.ms/git-commit/:
-        `type(scope)!: imperative summary` (lowercase, no period, ~50 chars, max 72),
-        blank line, body wrapped at 72 explaining what and why, then trailers.
-
-      # Dependencies
-
-      - Renovate owns dependency PRs, including `[SECURITY]` PRs via
-        `vulnerabilityAlerts`. In Renovate-managed repos keep Dependabot
-        alerts on (Renovate reads them) and Dependabot security/version
-        updates off; never add a `.github/dependabot.yml`.
+      - Commits you make are unsigned on purpose; don't try to sign them.
     '';
   };
 

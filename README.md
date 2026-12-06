@@ -1,36 +1,47 @@
 # nix-config
 
 Nix flake + [home-manager](https://github.com/nix-community/home-manager)
-configuration for my Ubuntu machines. Everything in the home directory
-(CLI tools, shell, git, neovim, ghostty, starship, Claude Code, fonts)
-is declared here; apt only provides what needs root or system GPU drivers.
+modules and configuration for my Ubuntu machines. Everything in the home
+directory (CLI tools, shell, git, neovim, ghostty, starship, Claude Code,
+fonts) is declared here; apt only provides what needs root or system GPU
+drivers.
+
+The modules are exported (`homeModules`, `lib.mkHome`), so other flakes
+can build on them: a work machine is configured in its own flake,
+created from `templates/work`, and nothing about it is kept here. See
+[Work machines](#work-machines).
 
 ## Layout
 
 ```
-flake.nix          inputs, one homeConfiguration per machine (mkHome),
-                   overlay + packages for pkgs/, checks
-hosts/<host>.nix   per-machine: profiles to import, stateVersion, git
-                   email, sops, ...
+flake.nix          inputs; homeModules, lib.mkHome and templates for
+                   other flakes; this repo's machines (homes), overlay +
+                   packages for pkgs/, checks
+hosts/<host>.nix   per-machine: stateVersion, git email and signing key,
+                   guarded remotes, sops, personal opt-ins
 users/<user>.nix   per-person: git name, ...
-profiles/          bundles of programs a host opts into
-  base.nix           shell, git, neovim, starship, CLI tools (every host)
+profiles/          bundles of programs, exported as homeModules
+  base.nix           shell, git, ssh, nix, neovim, starship, CLI tools,
+                     leak guard (required by the others)
   desktop.nix        ghostty, zed, GNOME extensions, fonts, clipboard
   dev.nix            Claude Code, Docker Sandboxes
 programs/          one module per program
+templates/work/    starting point for a work machine's own flake
 .github/           CI: `nix flake check` on PRs and pushes
 renovate.json      weekly flake.lock update PR
 pkgs/              local packages not in nixpkgs (`nix build .#cship`)
 secrets/           sops-encrypted secrets (purple only)
 ```
 
-| Configuration            | Machine          | Notes                       |
-| ------------------------ | ---------------- | --------------------------- |
-| `curantes@purple`        | personal laptop  | sops secrets, personal email |
-| `matthias.eliasson@work` | work laptop      | no sops                     |
+| Configuration     | Machine         | Notes                                   |
+| ----------------- | --------------- | --------------------------------------- |
+| `curantes@purple` | personal laptop | sops secrets, Atuin sync, Claude plugins |
 
-`home-manager switch` picks `$USER@$(hostname)`, then `$USER`, so the
-bare-username fallbacks select the right config on either machine.
+`home-manager switch` picks `$USER@$(hostname)`, then `$USER`.
+
+The shared modules are safe by default: no history sync, no Claude Code
+plugins or personal conventions, no guarded remotes, and no signing
+until a host sets a key. Hosts opt in.
 
 ## Bootstrap a new machine
 
@@ -48,11 +59,15 @@ bare-username fallbacks select the right config on either machine.
 
    ```bash
    sh <(curl -L https://nixos.org/nix/install) --daemon
-   mkdir -p ~/.config/nix
-   echo 'experimental-features = nix-command flakes' > ~/.config/nix/nix.conf
    ```
 
-   Open a new shell afterwards so `nix` is on `PATH`.
+   Open a new shell afterwards so `nix` is on `PATH`, and enable flakes
+   for it. Don't write `~/.config/nix/nix.conf`: `programs/nix.nix`
+   manages it from the first activation on.
+
+   ```bash
+   export NIX_CONFIG='experimental-features = nix-command flakes'
+   ```
 
 3. Clone the repo. It is private and `gh` is not installed yet, so use a
    temporary one:
@@ -72,8 +87,10 @@ bare-username fallbacks select the right config on either machine.
    nix run home-manager -- switch --flake ~/.config/home-manager
    ```
 
-   If it complains about existing files (`~/.bashrc`, `~/.profile`, ...),
-   move them aside or add `-b backup`. If the hostname has no
+   If it complains about existing files (`~/.bashrc`, `~/.profile`,
+   `~/.ssh/config`, ...), move them aside or add `-b backup`. Hosts and
+   keys that shouldn't be committed go in `~/.ssh/config.local`, which
+   the managed `~/.ssh/config` includes. If the hostname has no
    `user@host` entry, it falls back to the bare username.
 
    Nix GUI apps such as Ghostty need the host's OpenGL drivers linked
@@ -95,9 +112,9 @@ bare-username fallbacks select the right config on either machine.
 
 8. Create the leak-guard denylist. `programs/leak-guard.nix` installs a
    global git hook that runs `gitleaks` on staged changes, commit
-   messages and pushed commits in repos whose remote is under
-   `github.com/curantes/`. Without the denylist those repos refuse to
-   commit and push. It is a gitleaks config kept outside every repo, so
+   messages and pushed commits in repos whose remote matches
+   `programs.leak-guard.guardedRemotes` (purple: `github.com/curantes/`).
+   Without the denylist those repos refuse to commit and push. It is a gitleaks config kept outside every repo, so
    the names it protects are never committed:
 
    ```toml
@@ -115,12 +132,9 @@ bare-username fallbacks select the right config on either machine.
    the global one and disables the guard. To opt a single repo out, run
    `git config leakguard.enabled false` in it.
 
-9. **work only:** employer-specific values stay out of this repo. Set
-   the git email in an unmanaged file that `programs/git.nix` includes:
-
-   ```bash
-   git config --file ~/.config/git/config.local user.email "<work address>"
-   ```
+9. Create the SSH key the host's `programs.git.signing.key` points to,
+   and add it to GitHub twice: as an authentication key and as a
+   signing key. See [Signing](#signing).
 
 ## Day to day
 
@@ -142,6 +156,27 @@ tracked files.
 a change to shared modules to catch breakage on the other machine. CI
 (`.github/workflows/check.yml`) runs it on every PR and push to `main`.
 
+## Signing
+
+Commits and tags are signed with an SSH key (`programs/git.nix`) once a
+host sets `programs.git.signing.key`: purple uses
+`~/.ssh/id_ed25519.pub` (passphrase, in the agent), a work machine its
+FIDO key.
+
+Claude Code commits unsigned: `programs/claude-code.nix` sets
+`commit.gpgSign=false` for its commands, since the sandbox can't read the
+key and a FIDO key would wait for a touch. Re-sign those commits before
+pushing; this rewrites every commit after the base:
+
+```bash
+git resign origin/main   # rebase --force-rebase --gpg-sign
+```
+
+`programs.leak-guard.requireSignedPush` makes the pre-push hook refuse
+commits to guarded remotes that git can't verify. It needs
+`programs.git.signing.allowedSigners`, or git reports every SSH-signed
+commit as unsigned.
+
 ## Updates
 
 Renovate (`renovate.json`) opens a PR every Monday that refreshes
@@ -160,34 +195,58 @@ Not covered by Renovate: neovim plugins (`programs/nvim/lazy-lock.json`,
 update with `:Lazy update`) and `pkgs/cship.nix` (see the bump note in
 the file).
 
+## Work machines
+
+A work machine is configured in a private flake on the employer's git
+host, which imports this one as an input. Employer-specific values (git
+email, hosts, repos) stay there; this repo holds nothing about it.
+
+```bash
+mkdir ~/.config/home-manager && cd ~/.config/home-manager
+nix flake init -t github:curantes/nix-config#work
+```
+
+Set `username` in `flake.nix` and your details in `home.nix`, commit,
+then activate it as in step 5 of the bootstrap. `nfu` updates the
+`nix-config` input, which pins nixpkgs and home-manager too.
+
+`checks.generic` builds the template's `home.nix` in this repo's CI, so a
+change here that would break a consuming flake fails before it is
+merged.
+
 ## Adding a machine
 
-1. Create `hosts/<host>.nix`: import the profiles it needs
-   (`../profiles/base.nix` always; skip `desktop.nix` on a headless
-   machine), set `home.stateVersion` to the current release and set
-   `programs.git.settings.user.email` (or leave it out and use
-   `~/.config/git/config.local` when the address must not be committed).
-2. Add an entry to `homes` in `flake.nix`:
+1. Create `hosts/<host>.nix`: set `home.stateVersion` to the current
+   release, `programs.git.settings.user.email` and anything else that
+   belongs to the machine.
+2. Add an entry to `homes` in `flake.nix`, with the profiles it needs
+   (`base` always; skip `desktop` on a headless machine):
 
    ```nix
    "<username>@<host>" = {
      username = "<username>";   # login name
-     host = "<host>";           # hosts/<host>.nix
-     user = "matthias";         # users/<user>.nix
      system = "x86_64-linux";
+     modules = with self.homeModules; [
+       base
+       desktop
+       dev
+       ./hosts/<host>.nix
+       ./users/matthias.nix
+     ];
    };
    ```
 
 3. For sops on that machine: generate a key with `age-keygen`, add its
    public key to `.sops.yaml`, run `sops updatekeys secrets/secrets.yaml`
-   on a machine that can already decrypt, and import
+   on a machine that can already decrypt, add
+   `sops-nix.homeManagerModules.sops` to its `modules` and import
    `../programs/sops.nix` from the host file.
 
 ## Adding a person
 
 Create `users/<user>.nix` with what follows the person rather than the
-machine (at least `programs.git.settings.user.name`) and reference it as
-`user` in their `homes` entries.
+machine (at least `programs.git.settings.user.name`) and add it to the
+`modules` of their `homes` entries.
 
 ## Repository settings
 

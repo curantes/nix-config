@@ -1,8 +1,6 @@
-{ config, inputs, ... }: {
-  imports = [
-    inputs.sops-nix.homeManagerModules.sops
-  ];
-
+# Needs the sops-nix module, which flake.nix adds for the hosts using it.
+{ config, ... }:
+{
   sops = {
     # The default location of your encrypted secrets file
     defaultSopsFile = ../secrets/secrets.yaml;

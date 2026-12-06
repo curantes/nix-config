@@ -14,11 +14,7 @@
   ...
 }:
 let
-  # includeIf "hasconfig:remote.*.url:<pattern>" patterns (git >= 2.36).
-  guardedRemotes = [
-    "git@github.com:curantes/**"
-    "https://github.com/curantes/**"
-  ];
+  cfg = config.programs.leak-guard;
 
   hook = pkgs.writeShellScript "leak-guard-hook" (
     builtins.replaceStrings [ "@gitleaks@" ] [ "${pkgs.gitleaks}/bin/gitleaks" ] (
@@ -47,15 +43,62 @@ let
   ];
 in
 {
-  programs.git = {
-    settings.core.hooksPath = "${config.xdg.configHome}/git/hooks";
-    includes = map (url: {
-      condition = "hasconfig:remote.*.url:${url}";
-      contents.leakguard.enabled = true;
-    }) guardedRemotes;
+  options.programs.leak-guard = {
+    enable = lib.mkEnableOption "the global gitleaks hook for public remotes";
+
+    guardedRemotes = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [
+        "git@github.com:octocat/**"
+        "https://github.com/octocat/**"
+      ];
+      description = ''
+        Remote URL patterns of public repositories, as used by git's
+        `includeIf "hasconfig:remote.*.url:<pattern>"` (git >= 2.36).
+        List both the SSH and HTTPS form.
+      '';
+    };
+
+    requireSignedPush = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Refuse to push commits to guarded remotes unless git verifies their
+        signature (`%G?` is `G`), e.g. commits Claude made unsigned that
+        haven't been re-signed yet. Verifying SSH signatures needs
+        programs.git.signing.allowedSigners.
+      '';
+    };
   };
 
-  xdg.configFile = lib.listToAttrs (
-    map (name: lib.nameValuePair "git/hooks/${name}" { source = hook; }) hookNames
-  );
+  config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = cfg.requireSignedPush -> config.programs.git.signing.allowedSigners != "";
+        message = ''
+          programs.leak-guard.requireSignedPush needs
+          programs.git.signing.allowedSigners: without it git reports every
+          SSH-signed commit as unsigned.
+        '';
+      }
+    ];
+
+    home.packages = [ pkgs.gitleaks ];
+
+    programs.git = {
+      settings.core.hooksPath = "${config.xdg.configHome}/git/hooks";
+      includes = map (url: {
+        condition = "hasconfig:remote.*.url:${url}";
+        contents.leakguard = {
+          enabled = true;
+          requireSigned = cfg.requireSignedPush;
+        };
+      }) cfg.guardedRemotes;
+    };
+
+    xdg.configFile = lib.listToAttrs (
+      map (name: lib.nameValuePair "git/hooks/${name}" { source = hook; }) hookNames
+    );
+  };
 }

@@ -1,4 +1,7 @@
-{ flakeDir, ... }:
+{ config, lib, ... }:
+let
+  flakeDir = config.programs.nh.homeFlake;
+in
 {
   programs.bash = {
     enable = true;
@@ -40,12 +43,10 @@
     # Home Manager when it tries to write the fresh configuration file.
     forceOverwriteSettings = true;
 
-    # Put your custom Atuin settings here!
     # Options documentation: https://docs.atuin.sh/configuration/config/
     settings = {
-      auto_sync = true;
-      sync_frequency = "5m";
-      sync_address = "https://api.atuin.sh";
+      # History stays on the machine unless a host opts in (hosts/purple.nix).
+      auto_sync = lib.mkDefault false;
       search_mode = "fuzzy"; # Options: "fuzzy", "prefix", "fulltext", "skimming"
       style = "compact"; # Options: "compact", "full"
       inline_height = 10; # Height of the Atuin UI window

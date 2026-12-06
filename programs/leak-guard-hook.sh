@@ -2,7 +2,8 @@
 # Global git hook dispatcher, installed by programs/leak-guard.nix as every
 # hook name in core.hooksPath. It
 #   1. runs gitleaks with a private denylist in repos that enable
-#      leakguard.enabled (set by an includeIf on the remote URL), and
+#      leakguard.enabled (set by an includeIf on the remote URL), and with
+#      leakguard.requireSigned refuses to push unverified commits, and
 #   2. then runs the repository's own .git/hooks/<name>, which a global
 #      core.hooksPath would otherwise silently disable.
 #
@@ -27,6 +28,8 @@ guard() {
 		return 1
 	fi
 	local args=(--redact --no-banner --log-level warn --config "$denylist")
+	local require_signed
+	require_signed=$(git config --type=bool leakguard.requireSigned 2>/dev/null || echo false)
 	case $hook in
 	pre-commit) "$gitleaks" git --pre-commit --staged "${args[@]}" || return 1 ;;
 	commit-msg) "$gitleaks" stdin "${args[@]}" <"$1" || return 1 ;;
@@ -44,6 +47,15 @@ guard() {
 			"$gitleaks" git --log-opts="$range" "${args[@]}" || return 1
 			# shellcheck disable=SC2086 # $range holds several git log arguments
 			git log --format=%B $range | "$gitleaks" stdin "${args[@]}" || return 1
+			[[ $require_signed == true ]] || continue
+			local unsigned
+			# shellcheck disable=SC2086
+			unsigned=$(git log --format='%G? %h %s' $range | grep -v '^G ' || true)
+			if [[ -n $unsigned ]]; then
+				echo "leak-guard: commits without a verified signature (re-sign with 'git resign <base>'):" >&2
+				echo "$unsigned" >&2
+				return 1
+			fi
 		done <<<"$input"
 		;;
 	esac

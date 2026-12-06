@@ -1,5 +1,5 @@
 {
-  description = "Home Manager Configuration for Ubuntu 26.04";
+  description = "Home Manager modules and configuration for Ubuntu 26.04";
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
@@ -22,74 +22,99 @@
       self,
       nixpkgs,
       home-manager,
+      catppuccin,
+      sops-nix,
       ...
-    }@inputs:
+    }:
     let
       inherit (nixpkgs) lib;
 
-      # Every system a host may use; add one here before using it in mkHome.
+      # Every system a configuration here may use.
       forAllSystems = lib.genAttrs [ "x86_64-linux" ];
 
-      pkgsFor = forAllSystems (
+      pkgsFor =
         system:
         import nixpkgs {
           inherit system;
           config.allowUnfree = true;
           overlays = [ self.overlays.default ];
-        }
-      );
+        };
 
-      # username: login name on the machine
-      # host:     hosts/<host>.nix, picks profiles and machine settings
-      # user:     users/<user>.nix, the person behind the login
-      mkHome =
+      # Machines configured in this repo, keyed "<username>@<hostname>".
+      # Work machines live in their own flake (templates/work).
+      homes = {
+        "curantes@purple" = {
+          username = "curantes";
+          system = "x86_64-linux";
+          modules = with self.homeModules; [
+            base
+            desktop
+            dev
+            sops-nix.homeManagerModules.sops
+            ./hosts/purple.nix
+            ./users/matthias.nix
+          ];
+        };
+      };
+
+      # What `nix flake init -t .#work` starts from, with placeholders.
+      # Checked here so a change to the modules can't break that flake.
+      generic = self.lib.mkHome {
+        username = "user";
+        system = "x86_64-linux";
+        modules = with self.homeModules; [
+          base
+          desktop
+          dev
+          ./templates/work/home.nix
+        ];
+      };
+    in
+    {
+      # Building blocks for other flakes (see templates/work). base is
+      # needed by the others.
+      homeModules = {
+        base = {
+          imports = [
+            catppuccin.homeModules.catppuccin
+            ./profiles/base.nix
+          ];
+        };
+        desktop = ./profiles/desktop.nix;
+        dev = ./profiles/dev.nix;
+      };
+
+      # A home-manager configuration with this flake's nixpkgs (unfree
+      # allowed, overlay applied) and home-manager.
+      #   username: login name on the machine
+      #   modules:  homeModules to use, plus the machine's own settings
+      lib.mkHome =
         {
           username,
-          host,
-          user,
           system,
+          modules,
+          homeDirectory ? "/home/${username}",
         }:
-        let
-          homeDirectory = "/home/${username}";
-        in
         home-manager.lib.homeManagerConfiguration {
-          pkgs = pkgsFor.${system};
-
-          # Extra arguments for all imported modules: the flake inputs and
-          # the path of this repo's checkout on the machine.
-          extraSpecialArgs = {
-            inherit inputs;
-            flakeDir = "${homeDirectory}/.config/home-manager";
-          };
-
-          modules = [
-            ./hosts/${host}.nix
-            ./users/${user}.nix
+          pkgs = pkgsFor system;
+          modules = modules ++ [
             {
-              home.username = username;
-              home.homeDirectory = homeDirectory;
+              home = { inherit username homeDirectory; };
             }
           ];
         };
 
-      # One entry per machine, keyed "<username>@<hostname>".
-      homes = {
-        "curantes@purple" = {
-          username = "curantes";
-          host = "purple";
-          user = "matthias";
-          system = "x86_64-linux";
-        };
-        "matthias.eliasson@work" = {
-          username = "matthias.eliasson";
-          host = "work";
-          user = "matthias";
-          system = "x86_64-linux";
-        };
+      templates.work = {
+        path = ./templates/work;
+        description = "Work machine configuration built from nix-config's homeModules";
+        welcomeText = ''
+          Set username in flake.nix and your details in home.nix, then:
+            git init && git add -A
+            nix run home-manager -- switch --flake .
+        '';
       };
-    in
-    {
-      formatter = forAllSystems (system: pkgsFor.${system}.nixfmt-tree);
+
+      formatter = forAllSystems (system: (pkgsFor system).nixfmt-tree);
 
       # Local packages not in nixpkgs, available to modules as pkgs.<name>.
       overlays.default = final: _prev: {
@@ -98,22 +123,24 @@
 
       # `nix build .#cship` tests a version bump without a full switch.
       packages = forAllSystems (system: {
-        inherit (pkgsFor.${system}) cship;
+        inherit (pkgsFor system) cship;
       });
 
       # `home-manager switch` picks "$USER@$(hostname)", then "$USER".
-      homeConfigurations = lib.mapAttrs (_: mkHome) homes // {
+      homeConfigurations = lib.mapAttrs (_: self.lib.mkHome) homes // {
         curantes = self.homeConfigurations."curantes@purple";
-        "matthias.eliasson" = self.homeConfigurations."matthias.eliasson@work";
       };
 
-      # `nix flake check` builds every host, so a change made on one
-      # machine can't silently break the other.
+      # `nix flake check` builds every configuration, so a change made for
+      # one machine can't silently break another or the template.
       checks = forAllSystems (
         system:
         lib.mapAttrs' (
           name: _: lib.nameValuePair "home-${name}" self.homeConfigurations.${name}.activationPackage
         ) (lib.filterAttrs (_: home: home.system == system) homes)
+        // lib.optionalAttrs (system == "x86_64-linux") {
+          generic = generic.activationPackage;
+        }
       );
     };
 }
