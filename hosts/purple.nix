@@ -11,14 +11,25 @@
 
   programs.git = {
     settings.user.email = "matthias.eliasson@gmail.com";
-    signing.key = "${config.home.homeDirectory}/.ssh/id_ed25519.pub";
+    signing = {
+      key = "${config.home.homeDirectory}/.ssh/id_ed25519.pub";
+      # Keys git trusts when verifying signatures (%G?, log
+      # --show-signature): the signing keys registered on GitHub.
+      allowedSigners = ''
+        matthias.eliasson@gmail.com namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIM72v48pAXOdirFM3z5CLrSQF4otzF1UU0uVbLjFABl purple
+      '';
+    };
   };
 
-  # My public repos: commits and pushes there go through gitleaks.
-  programs.leak-guard.guardedRemotes = [
-    "git@github.com:curantes/**"
-    "https://github.com/curantes/**"
-  ];
+  # My public repos: commits and pushes there go through gitleaks, and
+  # every pushed commit must carry a signature from allowedSigners above.
+  programs.leak-guard = {
+    guardedRemotes = [
+      "git@github.com:curantes/**"
+      "https://github.com/curantes/**"
+    ];
+    requireSignedPush = true;
+  };
 
   # Sync shell history; the encryption key comes from sops, linked where
   # Atuin looks for it by default.
