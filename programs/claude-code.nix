@@ -21,6 +21,42 @@ let
     '';
   };
 
+  # Read-only gh subcommands. They run outside the sandbox so gh can read its
+  # token, and are auto-allowed. Anything not listed (pr merge, run rerun,
+  # api, secret set, ...) stays sandboxed, where ~/.config/gh is unreadable,
+  # so it fails instead of acting. `gh api` is left out on purpose: -X/-f
+  # turn it into a write. `gh auth status` is exact-match so --show-token
+  # can't ride along.
+  ghReadOnly = [
+    "gh auth status"
+    "gh status"
+    "gh status *"
+    "gh run list *"
+    "gh run view *"
+    "gh run watch *"
+    "gh pr list *"
+    "gh pr view *"
+    "gh pr checks *"
+    "gh pr diff *"
+    "gh pr status *"
+    "gh issue list *"
+    "gh issue view *"
+    "gh repo view *"
+    "gh release list *"
+    "gh release view *"
+    "gh workflow list *"
+    "gh workflow view *"
+    "gh attestation verify *"
+    "gh secret list *"
+    "gh variable list *"
+    "gh ruleset list *"
+    "gh ruleset view *"
+    "gh ruleset check *"
+    "gh cache list *"
+    "gh label list *"
+    "gh search *"
+  ];
+
   # Catppuccin Mocha (https://catppuccin.com/palette)
   mocha = {
     rosewater = "#f5e0dc";
@@ -91,6 +127,9 @@ in
           "Read(~/.docker/**)"
           "Read(~/.config/containers/auth.json)"
         ];
+        # Read-only gh runs unsandboxed (see excludedCommands), so allow it
+        # without a prompt. Everything else, `gh api` included, still asks.
+        allow = map (c: "Bash(${c})") ghReadOnly;
       };
 
       # Bash runs in bubblewrap (filesystem limited to the project, network via
@@ -122,7 +161,8 @@ in
           "git push *"
           "git pull *"
           "git fetch *"
-        ];
+        ]
+        ++ ghReadOnly;
       };
 
       # Plugins, fetched and updated by Claude Code from the marketplace repo.

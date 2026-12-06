@@ -18,7 +18,8 @@ profiles/          bundles of programs a host opts into
   desktop.nix        ghostty, zed, GNOME extensions, fonts, clipboard
   dev.nix            Claude Code, Docker Sandboxes
 programs/          one module per program
-.githooks/         pre-commit secret scan (gitleaks)
+.github/           CI: `nix flake check` on PRs and pushes
+renovate.json      weekly flake.lock update PR
 pkgs/              local packages not in nixpkgs (`nix build .#cship`)
 secrets/           sops-encrypted secrets (purple only)
 ```
@@ -92,14 +93,27 @@ bare-username fallbacks select the right config on either machine.
    and `kvm` group. Run `gh auth login` again with the now-installed
    `gh`, then `sbx login`.
 
-8. Enable the secret-scanning pre-commit hook for this clone:
+8. Create the leak-guard denylist. `programs/leak-guard.nix` installs a
+   global git hook that runs `gitleaks` on staged changes, commit
+   messages and pushed commits in repos whose remote is under
+   `github.com/curantes/`. Without the denylist those repos refuse to
+   commit and push. It is a gitleaks config kept outside every repo, so
+   the names it protects are never committed:
 
-   ```bash
-   git -C ~/.config/home-manager config core.hooksPath .githooks
+   ```toml
+   # ~/.config/git/leak-denylist.toml
+   [extend]
+   useDefault = true # keep gitleaks' built-in credential rules
+
+   [[rules]]
+   id = "private-names"
+   description = "Names that must never reach a public repo"
+   regex = '''(?i)\b(name-one|name-two)\b'''
    ```
 
-   It runs `gitleaks` on staged changes and blocks the commit when it
-   finds a credential.
+   Don't set `core.hooksPath` in a clone: a repo-level value overrides
+   the global one and disables the guard. To opt a single repo out, run
+   `git config leakguard.enabled false` in it.
 
 9. **work only:** employer-specific values stay out of this repo. Set
    the git email in an unmanaged file that `programs/git.nix` includes:
@@ -114,6 +128,7 @@ bare-username fallbacks select the right config on either machine.
 | ------------ | ------------------------------------------------- |
 | `hms`        | `nh home switch --ask`: build, show package diff, confirm |
 | `nfu`        | update flake inputs (`flake.lock`)                |
+| `nup`        | `nfu`, then `hms`                                 |
 | `hml`        | list generations                                  |
 | `nix-clean`  | `nh clean user`: keep 7 days / last 5 generations, GC |
 
@@ -124,7 +139,26 @@ New files must be `git add`ed before `hms` sees them: flakes only read
 tracked files.
 
 `nix flake check` builds every machine's configuration, so run it after
-a change to shared modules to catch breakage on the other machine.
+a change to shared modules to catch breakage on the other machine. CI
+(`.github/workflows/check.yml`) runs it on every PR and push to `main`.
+
+## Updates
+
+Renovate (`renovate.json`) opens a PR every Monday that refreshes
+`flake.lock`, and keeps the GitHub Actions in the workflow pinned and
+current. Merge it once the check is green, then on each machine:
+
+```bash
+git pull && hms
+```
+
+Every machine that pulls gets the same versions. `nup` still works for
+an update you need right away; commit and push `flake.lock` afterwards
+so the other machine follows.
+
+Not covered by Renovate: neovim plugins (`programs/nvim/lazy-lock.json`,
+update with `:Lazy update`) and `pkgs/cship.nix` (see the bump note in
+the file).
 
 ## Adding a machine
 
