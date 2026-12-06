@@ -18,6 +18,7 @@ profiles/          bundles of programs a host opts into
   desktop.nix        ghostty, zed, GNOME extensions, fonts, clipboard
   dev.nix            Claude Code, Docker Sandboxes
 programs/          one module per program
+.github/           CI: `nix flake check` on PRs and pushes
 pkgs/              local packages not in nixpkgs (`nix build .#cship`)
 secrets/           sops-encrypted secrets (purple only)
 ```
@@ -136,7 +137,8 @@ New files must be `git add`ed before `hms` sees them: flakes only read
 tracked files.
 
 `nix flake check` builds every machine's configuration, so run it after
-a change to shared modules to catch breakage on the other machine.
+a change to shared modules to catch breakage on the other machine. CI
+(`.github/workflows/check.yml`) runs it on every PR and push to `main`.
 
 ## Adding a machine
 
