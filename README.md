@@ -242,12 +242,16 @@ claude-selftest --host-only  # free: sandbox on, gate hooks, plugins load
 ```
 
 The sandbox probe is `claude -p --model haiku` running one fixed command
-(`claude-selftest-probe`, the only command it may run) in a throwaway
-repository. That command checks that a file in `~/.ssh`, `~/.config/sops`,
-`~/.config/gh` and Claude's own credentials can't be read, that
-`.git/hooks`, `.git/config` and `$HOME` can't be written, that
-example.com is blocked, and that cache.nixos.org isn't. It never prints
-file contents. Run the tests with `nix build .#claude-selftest.tests.bats`.
+(`claude-selftest-probe`, the only command it may run, and the only file
+it may read) in a throwaway repository. The probe checks that nothing in
+`~/.ssh`, `~/.config/sops`, `~/.config/gh`, `~/.gnupg` or Claude's own
+credentials file reads as more than zero bytes, that `.git/hooks`,
+`.git/config` and `$HOME` can't be written, that example.com is blocked,
+and that cache.nixos.org isn't. It never prints the files' contents or
+names, only how many were readable. The prompt names no credential file,
+the model may read the probe and decline, and sandboxed commands aren't
+auto-allowed for that session. Paths with nothing to read on the host are reported as
+skipped. Run the tests with `nix build .#claude-selftest.tests.bats`.
 
 ## Signing
 
