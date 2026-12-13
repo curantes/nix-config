@@ -130,11 +130,13 @@
       # Local packages not in nixpkgs, available to modules as pkgs.<name>.
       overlays.default = final: _prev: {
         cship = final.callPackage ./pkgs/cship.nix { };
+        claude-check-gate = final.callPackage ./pkgs/claude-check-gate { };
       };
 
       # `nix build .#cship` tests a version bump without a full switch.
+      # claude-check-gate is also what sbx templates install.
       packages = forAllSystems (system: {
-        inherit (pkgsFor system) cship;
+        inherit (pkgsFor system) cship claude-check-gate;
       });
 
       # `home-manager switch` picks "$USER@$(hostname)", then "$USER".
@@ -143,14 +145,25 @@
       };
 
       # `nix flake check` builds every configuration, so a change made for
-      # one machine can't silently break another or the template.
+      # one machine can't silently break another or the template. It also
+      # validates each one's Claude Code settings and runs the hook tests.
       checks = forAllSystems (
         system:
-        lib.mapAttrs' (
-          name: _: lib.nameValuePair "home-${name}" self.homeConfigurations.${name}.activationPackage
-        ) (lib.filterAttrs (_: home: home.system == system) homes)
-        // lib.optionalAttrs (system == "x86_64-linux") {
-          generic = generic.activationPackage;
+        let
+          pkgs = pkgsFor system;
+          claudeSettings = pkgs.callPackage ./checks/claude-settings.nix { };
+          configs =
+            lib.mapAttrs (name: _: self.homeConfigurations.${name}) (
+              lib.filterAttrs (_: home: home.system == system) homes
+            )
+            // lib.optionalAttrs (system == "x86_64-linux") { inherit generic; };
+        in
+        lib.concatMapAttrs (name: home: {
+          ${if name == "generic" then name else "home-${name}"} = home.activationPackage;
+          "claude-settings-${name}" = claudeSettings name home.config.programs.claude-code.settings;
+        }) configs
+        // {
+          claude-check-gate = pkgs.claude-check-gate.tests.bats;
         }
       );
     };
