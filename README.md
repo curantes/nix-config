@@ -187,6 +187,29 @@ it rewrites the commits and drops their signatures. Vigilant mode
 (GitHub settings, SSH and GPG keys) marks unsigned commits by me as
 Unverified everywhere.
 
+## Post-quantum crypto
+
+Against "record now, decrypt later", what carries secrets uses a hybrid
+post-quantum key exchange or encryption:
+
+- SSH: github.com is pinned to ML-KEM/sntrup761 (`programs/ssh.nix`);
+  with `nix-config.ssh.requirePostQuantum` (on for purple) every host is.
+  A host that can't do it gets an override in `~/.ssh/config.local`.
+- git: gh clones over SSH, and purple rewrites `https://github.com/curantes/`
+  to SSH, since github.com's HTTPS is still classical TLS.
+- sops: the age recipient in `.sops.yaml` is ML-KEM-768+X25519 (`age1pq`).
+- TLS: nix, curl and git use OpenSSL >= 3.5, which offers
+  X25519MLKEM768 first; whether a server takes it is up to the server.
+
+Signatures (SSH signing and auth keys, TLS certificates) are still
+classical; they only need replacing before a quantum computer exists,
+and OpenSSH has no post-quantum signature keys yet. To check a server:
+
+```bash
+ssh -v -T git@github.com 2>&1 | grep 'kex: algorithm'
+openssl s_client -connect example.org:443 -brief </dev/null 2>&1 | grep group
+```
+
 ## Updates
 
 Renovate (`renovate.json`) opens a PR every Monday that refreshes

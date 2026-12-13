@@ -9,8 +9,17 @@
   # This machine has the writable checkout of nix-config.
   nix-config.checkout = "${config.xdg.configHome}/home-manager";
 
+  # Every SSH connection must use a post-quantum key exchange.
+  nix-config.ssh.requirePostQuantum = true;
+
   programs.git = {
-    settings.user.email = "matthias.eliasson@gmail.com";
+    settings = {
+      user.email = "matthias.eliasson@gmail.com";
+      # github.com's HTTPS is classical TLS only (X25519, probed
+      # 2026-12-13), its SSH uses ML-KEM: fetch and push my repos, private
+      # ones included, over SSH even when given an HTTPS URL.
+      url."git@github.com:curantes/".insteadOf = "https://github.com/curantes/";
+    };
     signing = {
       key = "${config.home.homeDirectory}/.ssh/id_ed25519.pub";
       # Keys git trusts when verifying signatures (%G?, log
