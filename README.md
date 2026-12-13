@@ -36,7 +36,7 @@ secrets/           sops-encrypted secrets (purple only)
 
 | Configuration     | Machine         | Notes                                   |
 | ----------------- | --------------- | --------------------------------------- |
-| `curantes@purple` | personal laptop | sops secrets, Atuin sync, Claude plugins |
+| `curantes@purple` | personal laptop | sops secrets, Atuin sync, Claude skill packs |
 
 `home-manager switch` picks `$USER@$(hostname)`, then `$USER`.
 
@@ -191,6 +191,37 @@ its first tool call there.
 
 Opt a repository out with `git config claude.checkGate false`. Run the
 tests on their own with `nix build .#claude-check-gate.tests.bats`.
+
+## Claude Code skills
+
+Skill packs come from pinned flake inputs, not from a marketplace:
+`pkgs/claude-skills` copies the chosen skills into one plugin per pack,
+and `programs/claude-skills.nix` installs them as personal plugins when a
+host sets `nix-config.claude-code.skills.enable` (purple does).
+
+| Pack | Skills | Invoked as |
+| --- | --- | --- |
+| [mattpocock/skills](https://github.com/mattpocock/skills) | everything its `plugin.json` lists | `/mattpocock-skills:grill-me` |
+| [obra/superpowers](https://github.com/obra/superpowers) | `verification-before-completion`, `using-git-worktrees` | `/superpowers:using-git-worktrees` |
+
+Plugins on the host can run hooks, MCP and LSP servers outside the
+sandbox. So the manifests are generated from an allowlist of metadata
+keys, and the build fails (`validate.sh`) if a pack contains anything but
+Markdown skills and their files: hook or MCP files, symlinks, skills with
+`hooks`/`allowed-tools` frontmatter (parsed as YAML), or shell commands
+that run on load (`` !`command` `` or a ```` ```! ```` block). A pack update arrives in the weekly `flake.lock` PR, where the diff
+can be read, and fails CI if it starts shipping any of that.
+
+To add a skill, add its path to the pack's `skills` list in
+`pkgs/claude-skills/default.nix` (a new pack also needs a flake input).
+Read it first: Claude follows what it says.
+
+After switching from the marketplace plugin, remove its leftovers once:
+
+```bash
+claude plugin uninstall mattpocock-skills@mattpocock
+claude plugin marketplace remove mattpocock
+```
 
 ## Signing
 
