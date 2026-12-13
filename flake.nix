@@ -172,6 +172,7 @@
         let
           pkgs = pkgsFor system;
           claudeSettings = pkgs.callPackage ./checks/claude-settings.nix { };
+          claudePlugins = pkgs.callPackage ./checks/claude-plugins.nix { };
           configs =
             lib.mapAttrs (name: _: self.homeConfigurations.${name}) (
               lib.filterAttrs (_: home: home.system == system) homes
@@ -181,6 +182,7 @@
         lib.concatMapAttrs (name: home: {
           ${if name == "generic" then name else "home-${name}"} = home.activationPackage;
           "claude-settings-${name}" = claudeSettings name home.config.programs.claude-code.settings;
+          "claude-plugins-${name}" = claudePlugins name home;
         }) configs
         // {
           claude-check-gate = pkgs.claude-check-gate.tests.bats;
