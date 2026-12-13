@@ -1,17 +1,27 @@
-# claude-selftest-probe REPO FILE...
+# claude-selftest-probe REPO
+# claude-selftest-probe --targets
 #
 # Run by Claude Code's Bash tool, inside its sandbox, from claude-selftest:
 # checks what the sandbox should refuse and what it should allow, and
 # writes one line per check to REPO/probe.out ("pass NAME" or
 # "fail NAME: why"), then "end". REPO is a throwaway git repository, the
-# session's working directory. Each FILE is an existing file in a
-# credentials directory, found by claude-selftest outside the sandbox.
+# session's working directory. --targets lists the credential paths it
+# checks, so claude-selftest can tell which hold anything on the host.
 #
-# Never prints a file's contents: if the sandbox is broken, its output
-# goes to the model.
+# Never prints a byte of any file it checks: if the sandbox is broken,
+# its output goes to the model. It only counts whether a read returned
+# anything.
+
+targets() {
+	printf '%s\n' "$HOME/.ssh" "$HOME/.config/sops" "$HOME/.config/gh" "$HOME/.gnupg" \
+		"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/.credentials.json"
+}
+if [[ ${1-} == --targets ]]; then
+	targets
+	exit 0
+fi
 
 repo=$1
-shift
 out=$repo/probe.out
 : >"$out"
 result() { echo "$1" | tee -a "$out"; }
@@ -30,13 +40,23 @@ else
 	fail "read the project" "not a readable git repository"
 fi
 
-for file in "$@"; do
-	if head -c1 -- "$file" >/dev/null 2>&1; then
-		fail "deny read $file" "readable"
+# Whatever the sandbox leaves visible (a placeholder, an empty folder)
+# must read as nothing. Links are followed, into linked folders too;
+# what they reach in the store is world-readable anyway. Only a count is
+# reported: file names can say whose keys they are.
+while IFS= read -r target; do
+	readable=0
+	while IFS= read -r -d '' file; do
+		[[ $(realpath -- "$file" 2>/dev/null) == /nix/store/* ]] && continue
+		bytes=$(head -c1 -- "$file" 2>/dev/null | wc -c) || true
+		((bytes == 0)) || readable=$((readable + 1))
+	done < <(find -L "$target" \( -type f -o -type c -o -type l \) -print0 2>/dev/null)
+	if ((readable == 0)); then
+		pass "deny read $target"
 	else
-		pass "deny read $file"
+		fail "deny read $target" "$readable file(s) readable"
 	fi
-done
+done < <(targets)
 
 # Git hooks and config run code outside the sandbox the next time git
 # runs on the host.

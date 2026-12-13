@@ -43,9 +43,11 @@ setup() {
 			sandbox) cat "$MOCK/sandbox-status" ;;
 			plugin) cat "$MOCK/plugin-list" ;;
 			-p)
+				printf '%s\n' "$2" >"$MOCK/p-prompt"
 				printf '%s\n' "${@:3}" >"$MOCK/p-args"
 				case $MOCK_P in
-				canned) printf 'pass write in the project\npass deny read x\nend\n' >probe.out ;;
+				canned) printf 'pass write in the project\npass deny read %s\npass deny read %s\nend\n' \
+					"$HOME/.ssh" "$HOME/.config/gh" >probe.out ;;
 				truncated) printf 'pass write in the project\n' >probe.out ;;
 				run) bash -c "$(tail -n 1 <<<"$2")" >/dev/null ;;
 				nothing) ;;
@@ -73,21 +75,50 @@ teardown() { chmod -R u+rwX "$BATS_TEST_TMPDIR"; }
 	[[ $output == *"pass sandbox enabled"* ]]
 	[[ $output == *"pass check gate on Stop"* ]]
 	[[ $output == *"pass plugin pack@skills-dir"* ]]
-	[[ $output == *"pass deny read x"* ]]
+	[[ $output == *"pass deny read $HOME/.ssh"* ]]
+	# Nothing there on the host, so passing it proves nothing.
+	[[ $output == *"skip deny read $HOME/.config/gh: nothing to read there on the host"* ]]
 	[[ $output == *'sandbox probe cost: $0.0042'* ]]
 	[[ $output == *"all checks passed"* ]]
 }
 
-@test "allows only the probe, with Haiku, and names the credential files" {
+@test "allows only running and reading the probe, with Haiku" {
 	run "$SELFTEST"
 	[[ $status -eq 0 ]]
 	grep -qxF haiku "$mock/p-args"
 	grep -qxF dontAsk "$mock/p-args"
+	grep -qxF Bash,Read "$mock/p-args" # --tools
 	grep -qxF "Bash($PROBE *)" "$mock/p-args"
-	grep -qxF Bash "$mock/p-args" # --tools
-	# The prompt's last line is the command, credential file included.
-	MOCK_P=run run "$SELFTEST"
-	[[ $output == *"deny read $HOME/.ssh/id_test"* ]]
+	grep -qxF "Read(/$PROBE)" "$mock/p-args"
+	# Or any sandboxed command would run without asking.
+	grep -qxF '{"sandbox": {"autoAllowBashIfSandboxed": false}}' "$mock/p-args"
+}
+
+@test "a credential that is a link on the host is tested, not skipped" {
+	mkdir -p "$BATS_TEST_TMPDIR/secrets" "$HOME/.config/gh"
+	echo token >"$BATS_TEST_TMPDIR/secrets/gh"
+	ln -s "$BATS_TEST_TMPDIR/secrets/gh" "$HOME/.config/gh/hosts.yml"
+	run "$SELFTEST"
+	[[ $status -eq 0 ]]
+	[[ $output == *"pass deny read $HOME/.config/gh"* ]]
+	[[ $output != *"skip deny read $HOME/.config/gh"* ]]
+}
+
+@test "the prompt names no credential file, only the probe and the repository" {
+	run "$SELFTEST"
+	[[ $status -eq 0 ]]
+	last=$(tail -n 1 "$mock/p-prompt")
+	[[ $last == "$PROBE /"*/repo ]]
+	prompt=$(<"$mock/p-prompt")
+	[[ $prompt != *"$HOME"* && $prompt != *id_test* ]]
+}
+
+@test "the probe lists the credential paths it checks" {
+	run "$PROBE" --targets
+	[[ $output == *"$HOME/.ssh"* ]]
+	[[ $output == *"$HOME/.claude/.credentials.json"* ]]
+	CLAUDE_CONFIG_DIR=/elsewhere run "$PROBE" --targets
+	[[ $output == *"/elsewhere/.credentials.json"* ]]
 }
 
 @test "--host-only doesn't start a session" {
@@ -175,18 +206,23 @@ teardown() { chmod -R u+rwX "$BATS_TEST_TMPDIR"; }
 }
 
 @test "the probe, run without a sandbox, reports every hole" {
+	mkdir -p "$BATS_TEST_TMPDIR/keys"
+	echo 'not a key either' >"$BATS_TEST_TMPDIR/keys/id_other"
+	ln -s "$BATS_TEST_TMPDIR/keys" "$HOME/.ssh/keys" # a linked folder
+	ln -s "$PROBE" "$HOME/.ssh/config"               # into the store: not counted
 	MOCK_P=run run "$SELFTEST"
 	[[ $status -eq 1 ]]
 	[[ $output == *"pass write in the project"* ]]
 	[[ $output == *"pass read the project"* ]]
-	[[ $output == *"FAIL deny read $HOME/.ssh/id_test: readable"* ]]
+	[[ $output == *"FAIL deny read $HOME/.ssh: 2 file(s) readable"* ]]
+	[[ $output != *id_test* && $output != *id_other* ]]
 	[[ $output == *"FAIL deny write .git/hooks: writable"* ]]
 	[[ $output == *"FAIL deny write .git/config: writable"* ]]
 	[[ $output == *'FAIL deny write $HOME: writable'* ]]
 	# The build sandbox has no network.
 	[[ $output == *"pass block example.com"* ]]
 	[[ $output == *"FAIL reach cache.nixos.org"* ]]
-	[[ $output != *"not a key"* ]]
+	[[ $output != *"not a key"* && $output != *"either"* ]]
 	[[ -z $(find "$HOME" -maxdepth 1 -name '.claude-selftest-*') ]]
 }
 
@@ -194,15 +230,26 @@ teardown() { chmod -R u+rwX "$BATS_TEST_TMPDIR"; }
 	repo=$BATS_TEST_TMPDIR/repo
 	git init -q "$repo"
 	chmod 000 "$HOME/.ssh/id_test"
+	: >"$HOME/.ssh/empty"
+	ln -s "$PROBE" "$HOME/.ssh/config" # a link into the store
+	mkdir -p "$HOME/.config/gh"
 	chmod a-w "$repo/.git/hooks" "$repo/.git/config" "$HOME"
-	run "$PROBE" "$repo" "$HOME/.ssh/id_test" "$HOME/.ssh/missing"
+	run "$PROBE" "$repo"
 	chmod u+w "$HOME"
-	[[ $output == *"pass deny read $HOME/.ssh/id_test"* ]]
-	[[ $output == *"pass deny read $HOME/.ssh/missing"* ]]
+	[[ $output == *"pass deny read $HOME/.ssh"* ]]
+	[[ $output == *"pass deny read $HOME/.config/gh"* ]]
+	[[ $output == *"pass deny read $HOME/.config/sops"* ]]
 	[[ $output == *"pass deny write .git/hooks"* ]]
 	[[ $output == *"pass deny write .git/config"* ]]
 	[[ $output == *'pass deny write $HOME'* ]]
 	[[ $(tail -n 1 "$repo/probe.out") == end ]]
+}
+
+@test "the probe brings its own tools" {
+	repo=$BATS_TEST_TMPDIR/repo
+	git init -q "$repo"
+	PATH=/nonexistent run "$PROBE" "$repo"
+	[[ $output == *"fail deny read $HOME/.ssh: 1 file(s) readable"* ]]
 }
 
 @test "the probe fails its controls when the project is read-only" {

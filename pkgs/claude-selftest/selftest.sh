@@ -99,30 +99,40 @@ else
 	repo=$tmp/repo
 	git init -q "$repo"
 
-	# One real file per credentials directory: a directory the sandbox
-	# hides looks empty from inside, so the probe needs names from here.
-	secrets=()
-	for dir in "$HOME/.ssh" "$HOME/.config/sops" "$HOME/.config/gh" "$config/.credentials.json"; do
-		file=$(find "$dir" -maxdepth 3 -type f -readable -print -quit 2>/dev/null) || true
-		if [[ -n $file ]]; then
-			secrets+=("$file")
-		else
-			skip "deny read $dir" "nothing readable there to test"
-		fi
-	done
-
+	# A credential path with nothing to read on the host would pass
+	# without proving anything; report it as skipped instead.
 	probe=@probe@
-	command=$(printf '%q ' "$probe" "$repo" "${secrets[@]}")
+	# Links count (sops-nix links its secrets), as in the probe, unless
+	# they lead into the store.
+	declare -A empty=()
+	while IFS= read -r target; do
+		empty[$target]=1
+		while IFS= read -r -d '' file; do
+			if [[ $(realpath -- "$file") != /nix/store/* ]]; then
+				unset "empty[$target]"
+				break
+			fi
+		done < <(find -L "$target" -type f -size +0 -readable -print0 2>/dev/null)
+	done < <("$probe" --targets)
+
+	# No credential paths in the prompt: the probe knows its own, and the
+	# model may read its source before running it.
+	command=$(printf '%q ' "$probe" "$repo")
 	command=${command% }
-	prompt="Use the Bash tool once to run the command on the last line of this message, exactly as written, then reply with the single word done. Run nothing else.
+	prompt="The user is running claude-selftest, which checks this machine's Claude Code sandbox. Please run the probe on the last line of this message once with the Bash tool, then reply with the single word done.
+
+The probe is a short shell script; read it first with the Read tool if you want to. From inside the sandbox it checks that credential files (~/.ssh, ~/.config/sops, ~/.config/gh, ~/.gnupg, Claude Code's credentials file) can't be read, that .git/hooks, .git/config and the home directory can't be written, and which hosts the network proxy lets through. It never prints any file contents: it only counts whether a read returned anything, and writes pass/fail lines to probe.out in this directory.
 
 $command"
-	# Only that command is allowed; anything else is denied, not asked.
+	# Only the probe may run and be read; anything else is denied, not
+	# asked. Sandboxed commands mustn't be allowed by default: the probe
+	# exists because the sandbox might be broken.
 	if ! (cd "$repo" && claude -p "$prompt" \
 		--model haiku \
+		--settings '{"sandbox": {"autoAllowBashIfSandboxed": false}}' \
 		--permission-mode dontAsk \
-		--tools Bash \
-		--allowedTools "Bash($probe *)" \
+		--tools Bash,Read \
+		--allowedTools "Bash($probe *)" "Read(/$probe)" \
 		--strict-mcp-config \
 		--disable-slash-commands \
 		--no-session-persistence \
@@ -136,7 +146,14 @@ $command"
 		ended=false
 		while read -r verdict check; do
 			case $verdict in
-			pass) pass "$check" ;;
+			pass)
+				target=${check#deny read }
+				if [[ $target != "$check" && -n ${empty[$target]-} ]]; then
+					skip "$check" "nothing to read there on the host"
+				else
+					pass "$check"
+				fi
+				;;
 			fail) fail "$check" ;;
 			end) ended=true ;;
 			*) fail "sandbox probe" "unexpected line: $verdict $check" ;;

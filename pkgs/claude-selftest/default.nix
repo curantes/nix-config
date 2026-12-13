@@ -21,6 +21,7 @@ let
     runtimeInputs = [
       coreutils
       curl
+      findutils
       git
     ];
     text = builtins.readFile ./probe.sh;
