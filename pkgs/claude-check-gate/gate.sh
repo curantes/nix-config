@@ -1,0 +1,285 @@
+# claude-check-gate: a Claude Code hook that won't let a session finish
+# while the project's checks haven't run on its final working tree.
+#
+# One command for five events (wired up in programs/claude-code.nix):
+#   SessionStart        remember the working tree the session starts from
+#   PreToolUse          the same for a repository the session enters later
+#                       (a worktree, a sibling repo); before the check
+#                       command, remember the tree it is about to check
+#   PostToolUse         the check passed: if the tree is still the one it
+#                       started on, remember that it passed on it
+#   PostToolUseFailure  the same, but it failed
+#   Stop                block the finish in every repository whose tree
+#                       changed since the session entered it and hasn't
+#                       passed the check since
+#
+# Trees are compared by hash (git add + write-tree into a shadow index and
+# object store under $XDG_STATE_HOME, so the repository is left alone), and
+# so edits made through Bash or by subagents count as well. Hooks run
+# outside Claude Code's sandbox, so this script runs git plumbing only,
+# never the check or anything else from the repository: Claude runs the
+# check, inside the sandbox (or as one of its excluded commands).
+#
+# The check command is `just check` when a justfile has a `check` recipe,
+# else `nix flake check` when there is a flake.nix, else there is none and
+# Stop only warns. Changes to Markdown files and docs/ alone need no check.
+# Unchecked changes block a finish at most $max_blocks times per tree, then
+# Stop lets Claude finish and warns the user, so a check that can't run
+# (permission denied, no nix) doesn't loop an unattended session forever.
+# Opt a repository out with: git config claude.checkGate false
+# (.git/config is read-only inside the sandbox, so Claude can't.)
+
+max_blocks=3
+
+input=$(cat)
+field() { jq -r "$1 // empty" <<<"$input"; }
+
+event=$(field .hook_event_name)
+session=$(field .session_id)
+cwd=$(field .cwd)
+[[ -n $event && -n $session ]] || exit 0
+
+state_root=${XDG_STATE_HOME:-$HOME/.local/state}/claude-check-gate
+session_dir=$state_root/${session//[^A-Za-z0-9_-]/_}
+
+toplevel() {
+	[[ -n $1 ]] || return 1
+	local top
+	top=$(git -C "$1" rev-parse --show-toplevel 2>/dev/null) || return 1
+	realpath -e "$top"
+}
+
+# use_repo TOP: point top, state and the shadow git at a repository.
+use_repo() {
+	top=$1
+	state=$session_dir/$(printf '%s' "$top" | sha256sum | cut -c1-16)
+	objects=$(git -C "$top" rev-parse --path-format=absolute --git-path objects)
+}
+
+enabled() {
+	[[ $(git -C "$top" config --type=bool --get claude.checkGate 2>/dev/null || echo true) == true ]]
+}
+
+shadow_git() {
+	GIT_INDEX_FILE=$state/index GIT_OBJECT_DIRECTORY=$state/objects \
+		GIT_ALTERNATE_OBJECT_DIRECTORIES=$objects git -C "$top" "$@"
+}
+
+# Hash of the working tree as `git add --all` would stage it, so ignored
+# files don't count. The shadow index starts as a copy of the real one and
+# then keeps git's stat cache, so unchanged files aren't read again. New
+# blobs go to the shadow object store, not .git/objects. Files git can't
+# add (unreadable, sockets) are skipped, not fatal. Serialised per
+# repository: parallel tool calls fire hooks at the same time.
+tree() {
+	local real
+	(
+		flock 9
+		if [[ ! -f $state/index ]]; then
+			real=$(git -C "$top" rev-parse --path-format=absolute --git-path index)
+			if [[ -f $real ]]; then
+				cp "$real" "$state/index"
+			fi
+		fi
+		shadow_git add --all --ignore-errors -- . >/dev/null 2>&1 || true
+		shadow_git write-tree 2>/dev/null
+	) 9>"$state/lock"
+}
+
+# Start watching the current repository: remember its tree, unless the
+# session already did (a resumed or compacted session keeps its start).
+track() {
+	enabled || return 0
+	[[ -f $state/start ]] && return 0
+	mkdir -p "$state/objects"
+	printf '%s\n' "$top" >"$state/top"
+	local t
+	if t=$(tree); then
+		echo "$t" >"$state/start"
+	fi
+}
+
+check_command() {
+	local f
+	for f in justfile Justfile .justfile; do
+		[[ -f $top/$f ]] || continue
+		# A `check` recipe (optionally quiet, with parameters), not a
+		# `check := ...` assignment.
+		if grep -E '^@?check([[:space:]][^:]*)?:' "$top/$f" | grep -Evq '^@?check[[:space:]]*:='; then
+			echo "just check"
+			return
+		fi
+	done
+	if [[ -f $top/flake.nix ]]; then
+		echo "nix flake check"
+	fi
+}
+
+# Whether a Bash command is exactly the check: no chaining, redirection or
+# substitution (`nix flake check || true` must not count), and for nix only
+# flags that don't skip anything (`--no-build` would).
+is_check() {
+	local cmd=$1 expected=$2 word
+	local -a words
+	[[ $cmd != *[$'\n'\;\&\|\<\>\$\`\(\)\{\}\\\'\"]* ]] || return 1
+	read -ra words <<<"$cmd"
+	case $expected in
+	"just check")
+		[[ ${#words[@]} -eq 2 && ${words[0]} == just && ${words[1]} == check ]]
+		;;
+	"nix flake check")
+		[[ ${#words[@]} -ge 3 && ${words[0]} == nix && ${words[1]} == flake && ${words[2]} == check ]] || return 1
+		for word in "${words[@]:3}"; do
+			case $word in
+			-L | --print-build-logs | --keep-going | --show-trace | --all-systems | -v | -vv | -vvv | --verbose) ;;
+			*) return 1 ;;
+			esac
+		done
+		;;
+	*) return 1 ;;
+	esac
+}
+
+# Sets expected when this tool call runs the current repository's check in
+# the foreground, from its root (a subdirectory may hold its own flake.nix
+# or justfile, with a different check).
+runs_check() {
+	[[ $(field .tool_name) == Bash ]] || return 1
+	# A backgrounded command reports "success" as soon as it starts.
+	[[ $(field .tool_input.run_in_background) != true ]] || return 1
+	[[ $(realpath -e "$cwd" 2>/dev/null) == "$top" ]] || return 1
+	enabled || return 1
+	expected=$(check_command)
+	[[ -n $expected ]] && is_check "$(field .tool_input.command)" "$expected"
+}
+
+# Decide about one repository at Stop: sets verdict to ok, warn or block,
+# and message.
+judge() {
+	local current start changed path code result checked blocked_tree blocked_count
+	verdict=ok message=""
+	enabled || return 0
+	[[ -f $state/start ]] || return 0
+	if ! current=$(tree); then
+		verdict=warn message="couldn't hash the working tree of $top, so its changes weren't checked."
+		return 0
+	fi
+	start=$(<"$state/start")
+	[[ $current != "$start" ]] || return 0
+
+	# Documentation-only changes need no check. If a tree can't be read,
+	# treat everything as changed code.
+	if changed=$(shadow_git diff-tree -r --name-only "$start" "$current" 2>/dev/null); then
+		code=false
+		while IFS= read -r path; do
+			case $path in
+			*.md | docs/*) ;;
+			*) code=true ;;
+			esac
+		done <<<"$changed"
+		[[ $code == true ]] || return 0
+	fi
+
+	expected=$(check_command)
+	if [[ -z $expected ]]; then
+		verdict=warn message="$top has no \`just check\` recipe and no flake.nix, so its changes weren't checked."
+		return 0
+	fi
+
+	result="" checked=""
+	if [[ -f $state/last ]]; then
+		read -r result checked <"$state/last"
+	fi
+	if [[ $checked == "$current" && $result == pass ]]; then
+		return 0
+	fi
+	if [[ $checked == "$current" && $result == fail ]]; then
+		if [[ $(field .stop_hook_active) == true ]]; then
+			verdict=warn message="\`$expected\` fails on the final working tree of $top."
+		else
+			verdict=block message="\`$expected\` failed on the current working tree of $top. Fix what it reports and rerun it. If it can't pass here, tell the user what fails and why, then finish."
+		fi
+		return 0
+	fi
+
+	blocked_tree="" blocked_count=0
+	if [[ -f $state/blocked ]]; then
+		read -r blocked_tree blocked_count <"$state/blocked"
+	fi
+	[[ $blocked_tree == "$current" ]] || blocked_count=0
+	if ((blocked_count >= max_blocks)); then
+		verdict=warn message="Claude finished without running \`$expected\` on the changes in $top."
+		return 0
+	fi
+	echo "$current $((blocked_count + 1))" >"$state/blocked"
+	verdict=block message="Files in $top changed since \`$expected\` last passed in this session. Run \`$expected\` in the foreground as a standalone command from $top (nothing chained to it) and fix what it reports before you finish."
+}
+
+case $event in
+SessionStart)
+	# Forget sessions untouched for 30 days.
+	find "$state_root" -mindepth 1 -maxdepth 1 -type d -mtime +30 -exec rm -rf {} + 2>/dev/null || true
+	for dir in "${CLAUDE_PROJECT_DIR:-}" "$cwd"; do
+		if t=$(toplevel "$dir"); then
+			use_repo "$t"
+			track
+		fi
+	done
+	;;
+
+PreToolUse)
+	t=$(toplevel "$cwd") || exit 0
+	use_repo "$t"
+	track
+	if [[ -f $state/start ]] && runs_check; then
+		tree >"$state/pending" || rm -f "$state/pending"
+	fi
+	;;
+
+PostToolUse | PostToolUseFailure)
+	t=$(toplevel "$cwd") || exit 0
+	use_repo "$t"
+	[[ -f $state/start ]] || exit 0
+	# An interrupted run proves nothing either way.
+	[[ $(field .is_interrupt) != true && $(field .tool_response.interrupted) != true ]] || exit 0
+	runs_check || exit 0
+	[[ -f $state/pending ]] || exit 0
+	before=$(<"$state/pending")
+	rm -f "$state/pending"
+	# Files changed while the check ran: it didn't check this tree.
+	after=$(tree) || exit 0
+	[[ $after == "$before" ]] || exit 0
+	if [[ $event == PostToolUse ]]; then
+		echo "pass $after" >"$state/last"
+	else
+		echo "fail $after" >"$state/last"
+	fi
+	;;
+
+Stop)
+	if t=$(toplevel "${CLAUDE_PROJECT_DIR:-$cwd}"); then
+		# No SessionStart seen (the gate was installed mid-session): start
+		# counting from here.
+		use_repo "$t"
+		track
+	fi
+	[[ -d $session_dir ]] || exit 0
+	blocks=() warnings=()
+	for top_file in "$session_dir"/*/top; do
+		[[ -f $top_file ]] || continue
+		t=$(<"$top_file")
+		[[ -d $t ]] || continue
+		use_repo "$t"
+		judge
+		case $verdict in
+		block) blocks+=("$message") ;;
+		warn) warnings+=("claude-check-gate: $message") ;;
+		esac
+	done
+	if ((${#blocks[@]})); then
+		jq -n --arg r "$(printf '%s\n' "${blocks[@]}")" '{decision: "block", reason: $r}'
+	elif ((${#warnings[@]})); then
+		jq -n --arg m "$(printf '%s\n' "${warnings[@]}")" '{systemMessage: $m}'
+	fi
+	;;
+esac

@@ -8,6 +8,20 @@ let
   # Built here rather than taken from the flake overlay, so the module works
   # in flakes that import it without applying the overlay.
   cship = pkgs.callPackage ../pkgs/cship.nix { };
+  checkGate = pkgs.callPackage ../pkgs/claude-check-gate { };
+
+  # One command for every event it handles (see pkgs/claude-check-gate).
+  # Like all hooks it runs outside the sandbox: it only runs git plumbing.
+  checkGateHook = {
+    matcher = "Bash";
+    hooks = [
+      {
+        type = "command";
+        command = lib.getExe checkGate;
+        timeout = 60;
+      }
+    ];
+  };
 
   # PostToolUse hook: format .nix files Claude edits. On a parse error, exit 2
   # feeds nixfmt's message back to Claude so it fixes the syntax.
@@ -183,17 +197,28 @@ in
         GIT_CONFIG_VALUE_1 = "false";
       };
 
-      hooks.PostToolUse = [
-        {
-          matcher = "Edit|Write";
-          hooks = [
-            {
-              type = "command";
-              command = lib.getExe formatNix;
-            }
-          ];
-        }
-      ];
+      hooks = {
+        PostToolUse = [
+          {
+            matcher = "Edit|Write";
+            hooks = [
+              {
+                type = "command";
+                command = lib.getExe formatNix;
+              }
+            ];
+          }
+          checkGateHook
+        ];
+        # The gate: Claude can't finish while changed files haven't passed
+        # the project's check (`just check`, else `nix flake check`).
+        # PreToolUse runs on every tool so a repository the session
+        # enters (a worktree, say) is watched from before its first edit.
+        PostToolUseFailure = [ checkGateHook ];
+        PreToolUse = [ (removeAttrs checkGateHook [ "matcher" ]) ];
+        SessionStart = [ (removeAttrs checkGateHook [ "matcher" ]) ];
+        Stop = [ (removeAttrs checkGateHook [ "matcher" ]) ];
+      };
     };
 
     # Code intelligence: Claude sees diagnostics after edits and can navigate
@@ -215,6 +240,11 @@ in
         editing them.
       - Prefer `rg`, `fd` and `ast-grep` for searching.
       - Commits you make are unsigned on purpose; don't try to sign them.
+      - Before you finish a change, run the project's check from the repo
+        root as a standalone command: `just check` if the justfile has that
+        recipe, else `nix flake check`. A Stop hook blocks finishing until
+        it has run on the final working tree (Markdown/docs-only changes
+        excepted).
     '';
   };
 

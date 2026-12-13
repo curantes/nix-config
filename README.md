@@ -30,6 +30,7 @@ templates/work/    starting point for a work machine's own flake
 .github/           CI: `nix flake check` on PRs and pushes
 renovate.json      weekly flake.lock update PR
 pkgs/              local packages not in nixpkgs (`nix build .#cship`)
+checks/            flake checks beyond building the machines
 secrets/           sops-encrypted secrets (purple only)
 ```
 
@@ -156,8 +157,40 @@ New files must be `git add`ed before `hms` sees them: flakes only read
 tracked files.
 
 `nix flake check` builds every machine's configuration, so run it after
-a change to shared modules to catch breakage on the other machine. CI
-(`.github/workflows/check.yml`) runs it on every PR and push to `main`.
+a change to shared modules to catch breakage on the other machine. It
+also validates each machine's Claude Code settings against the
+SchemaStore schema (`checks/claude-settings.nix`) and runs the hook
+tests. CI (`.github/workflows/check.yml`) runs it on every PR and push
+to `main`.
+
+## Claude Code check gate
+
+`pkgs/claude-check-gate` is a set of hooks (wired up in
+`programs/claude-code.nix`): Claude can't end a turn while files changed
+since the session entered a repository haven't passed that repository's
+check, `just check` if the justfile has that recipe, else `nix flake
+check`, run in the foreground from the repository root. It compares
+working-tree hashes, so edits made through Bash or by subagents count
+too, and a check only counts if the tree didn't change while it ran.
+Worktrees and other repositories the session works in are watched from
+its first tool call there.
+
+- Markdown and `docs/` changes alone need no check.
+- A failing check blocks once; after that Claude may finish, and you see
+  a warning. Unchecked changes block three times per tree, then you see
+  a warning instead, so a check that can't run doesn't loop a headless
+  session forever.
+- Like every hook it runs outside the sandbox, so it never runs anything
+  from the repository: only git plumbing, into its own index and object
+  store under `~/.local/state/claude-check-gate`. Claude runs the check.
+- On the host, a `just check` recipe that calls nix fails in the sandbox
+  (no nix-daemon socket), and `just` isn't an excluded command on
+  purpose: that would run the repository's justfile unsandboxed. Such
+  repositories pass the gate in sbx, or with `nix flake check` and no
+  `check` recipe.
+
+Opt a repository out with `git config claude.checkGate false`. Run the
+tests on their own with `nix build .#claude-check-gate.tests.bats`.
 
 ## Signing
 
