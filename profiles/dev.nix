@@ -2,6 +2,7 @@
 _: {
   imports = [
     ../programs/claude-code.nix
+    ../programs/claude-skills.nix
     ../programs/sbx.nix
   ];
 }

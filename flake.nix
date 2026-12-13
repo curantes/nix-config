@@ -20,6 +20,17 @@
       url = "github:curantes/sbx-config";
       flake = false;
     };
+    # Claude Code skill packs, read as plain files (pkgs/claude-skills picks
+    # the skills). Pinned in flake.lock, so an update arrives as a reviewable
+    # diff in the weekly flake.lock PR.
+    mattpocock-skills = {
+      url = "github:mattpocock/skills";
+      flake = false;
+    };
+    superpowers = {
+      url = "github:obra/superpowers";
+      flake = false;
+    };
   };
 
   outputs =
@@ -30,10 +41,15 @@
       catppuccin,
       sops-nix,
       sbx-config,
+      mattpocock-skills,
+      superpowers,
       ...
     }:
     let
       inherit (nixpkgs) lib;
+
+      # Skill packs for pkgs/claude-skills.
+      claudeSkillSources = { inherit mattpocock-skills superpowers; };
 
       # Every system a configuration here may use.
       forAllSystems = lib.genAttrs [ "x86_64-linux" ];
@@ -89,9 +105,12 @@
         desktop = ./profiles/desktop.nix;
         dev = {
           imports = [ ./profiles/dev.nix ];
-          # Passed as a module argument, so flakes that import dev don't
-          # need sbx-config as an input of their own.
-          _module.args.sbx-config = sbx-config;
+          # Passed as module arguments, so flakes that import dev don't
+          # need these as inputs of their own.
+          _module.args = {
+            inherit sbx-config;
+            claude-skill-sources = claudeSkillSources;
+          };
         };
       };
 
@@ -131,12 +150,13 @@
       overlays.default = final: _prev: {
         cship = final.callPackage ./pkgs/cship.nix { };
         claude-check-gate = final.callPackage ./pkgs/claude-check-gate { };
+        claude-skills = final.callPackage ./pkgs/claude-skills { sources = claudeSkillSources; };
       };
 
       # `nix build .#cship` tests a version bump without a full switch.
-      # claude-check-gate is also what sbx templates install.
+      # claude-check-gate and claude-skills are also what sbx templates install.
       packages = forAllSystems (system: {
-        inherit (pkgsFor system) cship claude-check-gate;
+        inherit (pkgsFor system) cship claude-check-gate claude-skills;
       });
 
       # `home-manager switch` picks "$USER@$(hostname)", then "$USER".
@@ -164,6 +184,9 @@
         }) configs
         // {
           claude-check-gate = pkgs.claude-check-gate.tests.bats;
+          # Building the bundle validates the pinned packs themselves.
+          inherit (pkgs) claude-skills;
+          claude-skills-validate = pkgs.claude-skills.tests.validate;
         }
       );
     };

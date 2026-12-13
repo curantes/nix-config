@@ -49,6 +49,10 @@
   };
   sops.secrets.atuin_key.path = "${config.xdg.dataHome}/atuin/key";
 
+  # Skill packs (mattpocock-skills, selected superpowers skills), built from
+  # pinned flake inputs as Markdown-only plugins.
+  nix-config.claude-code.skills.enable = true;
+
   programs.claude-code = {
     settings = {
       # Auto mode classifier context. It names personal repositories.
@@ -57,13 +61,9 @@
       #   jq .autoMode ~/.claude/settings.json > hosts/purple-auto-mode.json
       autoMode = lib.importJSON ./purple-auto-mode.json;
 
-      # Plugins, fetched and updated by Claude Code from the marketplace
-      # repo. Their hooks and MCP servers run outside the sandbox.
-      extraKnownMarketplaces.mattpocock.source = {
-        source = "github";
-        repo = "mattpocock/skills";
-      };
-      enabledPlugins."mattpocock-skills@mattpocock" = true;
+      # Replaced by the Nix-built pack below. Settings are merged into the
+      # live settings.json, so dropping the key wouldn't disable it.
+      enabledPlugins."mattpocock-skills@mattpocock" = false;
     };
 
     context = lib.mkAfter ''
