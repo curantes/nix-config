@@ -150,6 +150,7 @@
       overlays.default = final: _prev: {
         cship = final.callPackage ./pkgs/cship.nix { };
         claude-check-gate = final.callPackage ./pkgs/claude-check-gate { };
+        claude-git-guard = final.callPackage ./pkgs/claude-git-guard { };
         claude-skills = final.callPackage ./pkgs/claude-skills { sources = claudeSkillSources; };
         claude-selftest = final.callPackage ./pkgs/claude-selftest { };
       };
@@ -160,6 +161,7 @@
         inherit (pkgsFor system)
           cship
           claude-check-gate
+          claude-git-guard
           claude-skills
           claude-selftest
           ;
@@ -192,6 +194,7 @@
         }) configs
         // {
           claude-check-gate = pkgs.claude-check-gate.tests.bats;
+          claude-git-guard = pkgs.claude-git-guard.tests.bats;
           # Building the bundle validates the pinned packs themselves.
           inherit (pkgs) claude-skills;
           claude-skills-validate = pkgs.claude-skills.tests.validate;

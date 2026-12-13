@@ -2,8 +2,8 @@
 #
 # Checks that this machine's Claude Code setup does what nix-config
 # declares, in the places `nix flake check` can't see:
-#   - host: the sandbox is on, the check gate's hooks are in settings.json,
-#     every personal plugin under skills/ loads;
+#   - host: the sandbox is on, the check gate's and the git guard's hooks
+#     are in settings.json, every personal plugin under skills/ loads;
 #   - sandbox: Claude Code runs a fixed probe (claude-selftest-probe) with
 #     its Bash tool, which checks that credentials, .git/hooks, .git/config
 #     and $HOME are out of reach, example.com is blocked and cache.nixos.org
@@ -59,6 +59,15 @@ for event in SessionStart PreToolUse PostToolUse PostToolUseFailure Stop; do
 		pass "check gate on $event"
 	else
 		fail "check gate on $event" "no claude-check-gate hook in $config/settings.json"
+	fi
+done
+for event in SessionStart PreToolUse; do
+	if jq -e --arg e "$event" \
+		'any(.hooks[$e][]?.hooks[]?.command; test("(^|/)claude-git-guard$"))' \
+		"$config/settings.json" >/dev/null 2>&1; then
+		pass "git guard on $event"
+	else
+		fail "git guard on $event" "no claude-git-guard hook in $config/settings.json"
 	fi
 done
 

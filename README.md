@@ -181,8 +181,14 @@ its first tool call there.
   a warning instead, so a check that can't run doesn't loop a headless
   session forever.
 - Like every hook it runs outside the sandbox, so it never runs anything
-  from the repository: only git plumbing, into its own index and object
-  store under `~/.local/state/claude-check-gate`. Claude runs the check.
+  from the repository: only git plumbing, with its own git dir, index and
+  object store under `~/.local/state/claude-check-gate`. That git never
+  reads the repository's config, so a `core.fsmonitor` or clean filter
+  the sandbox wrote into a nested repository can't run. Claude runs the
+  check.
+- New empty files and links to `/dev/null` don't count as changes: the
+  sandbox puts such placeholders at protected names (`.bashrc`,
+  `.gitmodules`, `.claude/settings.json`, ...) while a command runs.
 - On the host, a `just check` recipe that calls nix fails in the sandbox
   (no nix-daemon socket), and `just` isn't an excluded command on
   purpose: that would run the repository's justfile unsandboxed. Such
@@ -191,6 +197,40 @@ its first tool call there.
 
 Opt a repository out with `git config claude.checkGate false`. Run the
 tests on their own with `nix build .#claude-check-gate.tests.bats`.
+
+## Claude Code git guard
+
+`git push`, `pull` and `fetch` run outside the sandbox (excluded
+commands), so they reach the credential helper and SSH keys. Outside
+the sandbox git runs whatever the repository configures: hooks,
+`core.fsmonitor`, `core.sshCommand`, `--upload-pack`. The sandbox keeps
+`.git/hooks` and `.git/config` read-only only in the session's project,
+so `pkgs/claude-git-guard`, a PreToolUse hook, denies these three
+commands unless:
+
+- they are one plain command (`git push origin main`), with no chaining,
+  quoting, globs or options before the subcommand;
+- they run in the project repository: the git dir resolves to the
+  project's `.git` directory as it was at SessionStart, which has no
+  `commondir` file, no old-style remotes (`.git/remotes`,
+  `.git/branches`), no `extensions.worktreeConfig` and no config
+  includes (config files the sandbox might write);
+- every option is on a short allowlist, the repository argument is a
+  configured remote, and the remotes the command may use point at
+  network URLs, not local paths (whose hooks git would run);
+- `fetch` and `pull` pass `--no-recurse-submodules`.
+
+Claude gets the reason and can fix the command, or asks you to run it
+with `!`. The guard ignores quoting, so a command whose text merely
+mentions `git push` (a commit message) is denied too: use
+`git commit -F FILE` for those. Run the tests with `nix build .#claude-git-guard.tests.bats`.
+
+Known gap: the sandbox can write `.git/commondir` in the project, which
+points every git run outside it (yours, the status line) at another git
+dir's config and hooks. A deny rule for it doesn't help: the sandbox's
+placeholder at that path would break git outside the sandbox while a
+command runs. The guard refuses to run when the file exists, and the
+check gate warns about it at Stop.
 
 ## Claude Code skills
 
@@ -238,7 +278,7 @@ after a switch or a Claude Code update:
 
 ```bash
 claude-selftest              # host checks + sandbox probe (~1 cent of Haiku)
-claude-selftest --host-only  # free: sandbox on, gate hooks, plugins load
+claude-selftest --host-only  # free: sandbox on, gate and guard hooks, plugins load
 ```
 
 The sandbox probe is `claude -p --model haiku` running one fixed command

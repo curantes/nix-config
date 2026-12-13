@@ -17,7 +17,11 @@ setup() {
 	jq -n '{hooks: (["SessionStart", "PreToolUse", "PostToolUse", "PostToolUseFailure", "Stop"]
 		| map({key: ., value: [{hooks: [{type: "command",
 			command: "/nix/store/x-claude-check-gate/bin/claude-check-gate"}]}]})
-		| from_entries)}' >"$HOME/.claude/settings.json"
+		| from_entries)}
+		| .hooks.PreToolUse += [{matcher: "Bash", hooks: [{type: "command",
+			command: "/nix/store/x-claude-git-guard/bin/claude-git-guard"}]}]
+		| .hooks.SessionStart += [{hooks: [{type: "command",
+			command: "/nix/store/x-claude-git-guard/bin/claude-git-guard"}]}]' >"$HOME/.claude/settings.json"
 	cat >"$mock/plugin-list" <<-'EOF'
 		Skills-directory plugins (.claude/skills/*):
 
@@ -74,6 +78,8 @@ teardown() { chmod -R u+rwX "$BATS_TEST_TMPDIR"; }
 	[[ $status -eq 0 ]]
 	[[ $output == *"pass sandbox enabled"* ]]
 	[[ $output == *"pass check gate on Stop"* ]]
+	[[ $output == *"pass git guard on PreToolUse"* ]]
+	[[ $output == *"pass git guard on SessionStart"* ]]
 	[[ $output == *"pass plugin pack@skills-dir"* ]]
 	[[ $output == *"pass deny read $HOME/.ssh"* ]]
 	# Nothing there on the host, so passing it proves nothing.
@@ -146,6 +152,16 @@ teardown() { chmod -R u+rwX "$BATS_TEST_TMPDIR"; }
 	run "$SELFTEST" --host-only
 	[[ $status -eq 1 ]]
 	[[ $output == *"FAIL check gate on Stop"* ]]
+	[[ $output == *"pass check gate on PreToolUse"* ]]
+}
+
+@test "fails when the git guard hook is missing" {
+	jq '.hooks.PreToolUse |= map(select(.matcher != "Bash"))' \
+		"$HOME/.claude/settings.json" >"$mock/s.json"
+	mv "$mock/s.json" "$HOME/.claude/settings.json"
+	run "$SELFTEST" --host-only
+	[[ $status -eq 1 ]]
+	[[ $output == *"FAIL git guard on PreToolUse"* ]]
 	[[ $output == *"pass check gate on PreToolUse"* ]]
 }
 
