@@ -151,12 +151,18 @@
         cship = final.callPackage ./pkgs/cship.nix { };
         claude-check-gate = final.callPackage ./pkgs/claude-check-gate { };
         claude-skills = final.callPackage ./pkgs/claude-skills { sources = claudeSkillSources; };
+        claude-selftest = final.callPackage ./pkgs/claude-selftest { };
       };
 
       # `nix build .#cship` tests a version bump without a full switch.
       # claude-check-gate and claude-skills are also what sbx templates install.
       packages = forAllSystems (system: {
-        inherit (pkgsFor system) cship claude-check-gate claude-skills;
+        inherit (pkgsFor system)
+          cship
+          claude-check-gate
+          claude-skills
+          claude-selftest
+          ;
       });
 
       # `home-manager switch` picks "$USER@$(hostname)", then "$USER".
@@ -189,6 +195,7 @@
           # Building the bundle validates the pinned packs themselves.
           inherit (pkgs) claude-skills;
           claude-skills-validate = pkgs.claude-skills.tests.validate;
+          claude-selftest = pkgs.claude-selftest.tests.bats;
         }
       );
     };

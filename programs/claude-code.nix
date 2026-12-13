@@ -9,6 +9,7 @@ let
   # in flakes that import it without applying the overlay.
   cship = pkgs.callPackage ../pkgs/cship.nix { };
   checkGate = pkgs.callPackage ../pkgs/claude-check-gate { };
+  selftest = pkgs.callPackage ../pkgs/claude-selftest { };
 
   # One command for every event it handles (see pkgs/claude-check-gate).
   # Like all hooks it runs outside the sandbox: it only runs git plumbing.
@@ -173,6 +174,34 @@ in
         # remaining nix commands still accept --impure, so review them when
         # prompted. Local git works sandboxed; only remote ops need network
         # and the credential helper.
+        # Hosts sandboxed commands reach without a prompt: read-only
+        # sources for code and packages. Each takes writes only with
+        # credentials, which the sandbox can't read (and none takes
+        # anonymous uploads, unlike paste sites or webhooks), but a token
+        # pasted into a prompt would still let a command push to GitHub or
+        # publish a package. Anything else still asks. Switching replaces
+        # this list in the live settings.json, so add hosts here, not with
+        # Claude Code. claude-selftest checks cache.nixos.org gets through.
+        network.allowedDomains = [
+          # GitHub: clones, archives, raw files and release downloads.
+          # api.github.com is left out: gh runs outside the sandbox.
+          "github.com"
+          "codeload.github.com"
+          "raw.githubusercontent.com"
+          "objects.githubusercontent.com"
+          "release-assets.githubusercontent.com"
+          # Nix binary cache, channels and releases.
+          "cache.nixos.org"
+          "channels.nixos.org"
+          "releases.nixos.org"
+          # Package registries: npm, PyPI, crates.io.
+          "registry.npmjs.org"
+          "pypi.org"
+          "files.pythonhosted.org"
+          "crates.io"
+          "index.crates.io"
+          "static.crates.io"
+        ];
         excludedCommands = [
           "nix build *"
           "nix flake check *"
@@ -245,11 +274,18 @@ in
         recipe, else `nix flake check`. A Stop hook blocks finishing until
         it has run on the final working tree (Markdown/docs-only changes
         excepted).
+      - Before saying a change to more than one file is done, run the
+        built-in `/code-review` at `medium` on your own diff and fix what
+        it confirms (docs-only and one-line changes excepted).
     '';
   };
 
-  # Network relay for the sandbox proxy (bubblewrap comes from Ubuntu).
-  home.packages = [ pkgs.socat ];
+  home.packages = [
+    # Network relay for the sandbox proxy (bubblewrap comes from Ubuntu).
+    pkgs.socat
+    # Checks the live setup, sandbox included; run it after a switch.
+    selftest
+  ];
 
   # Custom Claude Code theme; select or switch with /theme.
   home.file.".claude/themes/catppuccin-mocha.json".text = builtins.toJSON {

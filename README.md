@@ -223,6 +223,32 @@ claude plugin uninstall mattpocock-skills@mattpocock
 claude plugin marketplace remove mattpocock
 ```
 
+## Claude Code sandbox and selftest
+
+Claude's Bash commands run sandboxed (`programs/claude-code.nix`):
+writes stay in the project, credentials directories are unreadable, and
+network goes through a proxy that lets through only
+`sandbox.network.allowedDomains` (GitHub downloads, the Nix cache,
+npm, PyPI, crates.io) without asking. Add hosts there: switching
+replaces the list in the live `settings.json`.
+
+`nix flake check` validates the declared settings; `claude-selftest`
+checks what only the running machine can show. Run it from a terminal
+after a switch or a Claude Code update:
+
+```bash
+claude-selftest              # host checks + sandbox probe (~1 cent of Haiku)
+claude-selftest --host-only  # free: sandbox on, gate hooks, plugins load
+```
+
+The sandbox probe is `claude -p --model haiku` running one fixed command
+(`claude-selftest-probe`, the only command it may run) in a throwaway
+repository. That command checks that a file in `~/.ssh`, `~/.config/sops`,
+`~/.config/gh` and Claude's own credentials can't be read, that
+`.git/hooks`, `.git/config` and `$HOME` can't be written, that
+example.com is blocked, and that cache.nixos.org isn't. It never prints
+file contents. Run the tests with `nix build .#claude-selftest.tests.bats`.
+
 ## Signing
 
 Commits and tags are signed with an SSH key (`programs/git.nix`) once a
