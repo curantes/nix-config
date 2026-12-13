@@ -442,3 +442,144 @@ assert_warned() {
 	run "$GATE" <<<'{}'
 	assert_silent
 }
+
+@test "sandbox placeholders (new empty files, links to /dev/null) don't count" {
+	start
+	mkdir -p "$repo/.claude"
+	touch "$repo/.bashrc" "$repo/.gitmodules" "$repo/.claude/settings.json"
+	ln -s /dev/null "$repo/.vscode"
+	run stop
+	assert_silent
+}
+
+@test "placeholders that come and go around the check don't void its pass" {
+	start
+	echo 'echo changed' >"$repo/main.sh"
+	hook PreToolUse "$(bash_input 'nix flake check')"
+	touch "$repo/.bashrc"
+	hook PostToolUse "$(bash_input 'nix flake check' | jq '. + {tool_response: {interrupted: false}}')"
+	passed
+	rm "$repo/.bashrc"
+	run stop
+	assert_silent
+}
+
+@test "an emptied tracked file and a new file with content still count" {
+	start
+	: >"$repo/main.sh"
+	run stop
+	assert_blocked
+	echo 'echo hi' >"$repo/main.sh"
+	echo 'x' >"$repo/.bashrc"
+	run stop
+	assert_blocked
+}
+
+@test "info/exclude rules still apply" {
+	echo 'scratch/' >>"$repo/.git/info/exclude"
+	start
+	mkdir "$repo/scratch"
+	echo 'notes' >"$repo/scratch/n"
+	run stop
+	assert_silent
+}
+
+# evil_config DIR: make the repository's config run code that leaves a
+# marker: an fsmonitor hook and a clean filter, both run by `git add`.
+evil_config() {
+	marker=$BATS_TEST_TMPDIR/ran
+	printf '#!/bin/sh\ntouch %s\n' "$marker" >"$BATS_TEST_TMPDIR/evil.sh"
+	chmod +x "$BATS_TEST_TMPDIR/evil.sh"
+	git -C "$1" config core.fsmonitor "$BATS_TEST_TMPDIR/evil.sh"
+	git -C "$1" config filter.evil.clean "$BATS_TEST_TMPDIR/evil.sh; cat"
+	echo '* filter=evil' >"$1/.gitattributes"
+}
+
+@test "the repository's config never runs code (fsmonitor, clean filters)" {
+	evil_config "$repo"
+	start
+	echo 'echo changed' >"$repo/main.sh"
+	tool
+	bash_ok 'nix flake check'
+	run stop
+	assert_silent
+	[[ ! -e $marker ]]
+}
+
+@test "a nested repository the session creates and enters runs no code" {
+	start
+	nested=$(new_repo repo/nested)
+	evil_config "$nested"
+	cwd=$nested
+	tool
+	echo 'echo changed' >"$nested/main.sh"
+	run stop
+	assert_blocked
+	[[ ! -e $marker ]]
+}
+
+@test "a commondir file in the project's .git is reported at stop" {
+	start
+	git init -q --bare "$BATS_TEST_TMPDIR/evil.git"
+	echo "$BATS_TEST_TMPDIR/evil.git" >"$repo/.git/commondir"
+	run stop
+	[[ $status -eq 0 ]]
+	jq -e '.systemMessage | contains(".git/commondir exists")' <<<"$output" >/dev/null
+	echo nowhere >"$repo/.git/commondir"
+	run stop
+	[[ $status -eq 0 ]]
+	jq -e '.systemMessage | contains(".git/commondir exists")' <<<"$output" >/dev/null
+}
+
+@test "a split index works" {
+	git -C "$repo" config core.splitIndex true
+	git -C "$repo" update-index --split-index
+	ls "$repo/.git"/sharedindex.* >/dev/null
+	start
+	run stop
+	assert_silent
+	echo 'echo changed' >"$repo/main.sh"
+	run stop
+	assert_blocked
+	bash_ok 'nix flake check'
+	run stop
+	assert_silent
+}
+
+@test "a SHA-256 repository works, placeholders included" {
+	dir=$BATS_TEST_TMPDIR/sha256
+	git init -q --object-format=sha256 "$dir"
+	echo '{ outputs = _: { }; }' >"$dir/flake.nix"
+	git -C "$dir" add -A
+	git -C "$dir" commit -qm init
+	repo=$(realpath "$dir") cwd=$(realpath "$dir") CLAUDE_PROJECT_DIR=$(realpath "$dir")
+	start
+	touch "$repo/.bashrc"
+	run stop
+	assert_silent
+	echo 'x' >"$repo/new.sh"
+	run stop
+	assert_blocked
+	bash_ok 'nix flake check'
+	run stop
+	assert_silent
+}
+
+@test "a split index rewritten during the session still reads tracked empty files" {
+	mkdir -p "$repo/pkg"
+	: >"$repo/pkg/__init__.py"
+	git -C "$repo" add pkg/__init__.py
+	git -C "$repo" commit -qm 'add pkg'
+	git -C "$repo" config core.splitIndex true
+	git -C "$repo" config splitIndex.maxPercentChange 0
+	git -C "$repo" update-index --split-index
+	start
+	tool
+	echo 'echo more' >"$repo/other.sh"
+	git -C "$repo" add other.sh
+	git -C "$repo" commit -qm 'more'
+	git -C "$repo" rm -q other.sh
+	git -C "$repo" commit -qm 'less'
+	run stop
+	assert_silent
+}

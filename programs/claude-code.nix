@@ -9,6 +9,19 @@ let
   # in flakes that import it without applying the overlay.
   cship = pkgs.callPackage ../pkgs/cship.nix { };
   checkGate = pkgs.callPackage ../pkgs/claude-check-gate { };
+  gitGuard = pkgs.callPackage ../pkgs/claude-git-guard { };
+  # Like the gate, the guard runs outside the sandbox (see
+  # pkgs/claude-git-guard): at SessionStart it remembers the project's git
+  # dir, before Bash it vets git push/pull/fetch.
+  gitGuardHook = {
+    hooks = [
+      {
+        type = "command";
+        command = lib.getExe gitGuard;
+        timeout = 30;
+      }
+    ];
+  };
   selftest = pkgs.callPackage ../pkgs/claude-selftest { };
 
   # One command for every event it handles (see pkgs/claude-check-gate).
@@ -173,7 +186,10 @@ in
         # arbitrary code) and nix eval (--impure reads any file). The
         # remaining nix commands still accept --impure, so review them when
         # prompted. Local git works sandboxed; only remote ops need network
-        # and the credential helper.
+        # and the credential helper. claude-git-guard (a PreToolUse hook)
+        # lets those three run only as plain commands in the project
+        # repository: anywhere else the sandbox can write the hooks and
+        # config git would run.
         # Hosts sandboxed commands reach without a prompt: read-only
         # sources for code and packages. Each takes writes only with
         # credentials, which the sandbox can't read (and none takes
@@ -244,8 +260,14 @@ in
         # PreToolUse runs on every tool so a repository the session
         # enters (a worktree, say) is watched from before its first edit.
         PostToolUseFailure = [ checkGateHook ];
-        PreToolUse = [ (removeAttrs checkGateHook [ "matcher" ]) ];
-        SessionStart = [ (removeAttrs checkGateHook [ "matcher" ]) ];
+        PreToolUse = [
+          (removeAttrs checkGateHook [ "matcher" ])
+          (gitGuardHook // { matcher = "Bash"; })
+        ];
+        SessionStart = [
+          (removeAttrs checkGateHook [ "matcher" ])
+          gitGuardHook
+        ];
         Stop = [ (removeAttrs checkGateHook [ "matcher" ]) ];
       };
     };

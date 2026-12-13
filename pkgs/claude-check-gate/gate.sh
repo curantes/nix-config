@@ -13,12 +13,22 @@
 #                       changed since the session entered it and hasn't
 #                       passed the check since
 #
-# Trees are compared by hash (git add + write-tree into a shadow index and
-# object store under $XDG_STATE_HOME, so the repository is left alone), and
-# so edits made through Bash or by subagents count as well. Hooks run
-# outside Claude Code's sandbox, so this script runs git plumbing only,
-# never the check or anything else from the repository: Claude runs the
-# check, inside the sandbox (or as one of its excluded commands).
+# Trees are compared by hash (git add + write-tree into a shadow git dir,
+# index and object store under $XDG_STATE_HOME, so the repository is left
+# alone), and so edits made through Bash or by subagents count as well.
+# Hooks run outside Claude Code's sandbox, so this script runs git plumbing
+# only, never the check or anything else from the repository: Claude runs
+# the check, inside the sandbox (or as one of its excluded commands). The
+# hashing git never reads the repository's own config, which sandboxed
+# commands can write in a nested repository (or redirect with
+# .git/commondir): core.fsmonitor or a clean filter there would otherwise
+# run code here, outside the sandbox.
+#
+# New empty files (and links to /dev/null) don't count as changes: those
+# are the placeholders the sandbox puts at protected names (.bashrc,
+# .gitmodules, .claude/settings.json, ...) while a command runs, so the
+# tree would otherwise change between any two hooks. A real empty file
+# rarely changes what the check sees.
 #
 # The check command is `just check` when a justfile has a `check` recipe,
 # else `nix flake check` when there is a flake.nix, else there is none and
@@ -53,16 +63,44 @@ toplevel() {
 use_repo() {
 	top=$1
 	state=$session_dir/$(printf '%s' "$top" | sha256sum | cut -c1-16)
-	objects=$(git -C "$top" rev-parse --path-format=absolute --git-path objects)
+	objects=$(git -C "$top" rev-parse --path-format=absolute --git-path objects 2>/dev/null) || return 1
+	real_index=$(git -C "$top" rev-parse --path-format=absolute --git-path index 2>/dev/null) || return 1
+	exclude=$(git -C "$top" rev-parse --path-format=absolute --git-path info/exclude 2>/dev/null) || return 1
 }
 
 enabled() {
 	[[ $(git -C "$top" config --type=bool --get claude.checkGate 2>/dev/null || echo true) == true ]]
 }
 
+# git on the repository's work tree, but with our own git dir: only the
+# user's global config applies, never the repository's.
 shadow_git() {
-	GIT_INDEX_FILE=$state/index GIT_OBJECT_DIRECTORY=$state/objects \
-		GIT_ALTERNATE_OBJECT_DIRECTORIES=$objects git -C "$top" "$@"
+	GIT_DIR=$state/git GIT_WORK_TREE=$top GIT_INDEX_FILE=${index_file:-$state/index} \
+		GIT_OBJECT_DIRECTORY=$state/objects GIT_ALTERNATE_OBJECT_DIRECTORIES=$objects \
+		GIT_CONFIG_NOSYSTEM=1 git -C "$top" "$@"
+}
+
+# Take new empty files and links to /dev/null (the sandbox's placeholders)
+# out of the shadow index, unless the repository's own index has them.
+drop_placeholders() {
+	local -a found=() tracked=()
+	local entry path empty_blob devnull_blob
+	empty_blob=$(shadow_git hash-object --stdin </dev/null) || return 1
+	devnull_blob=$(printf /dev/null | shadow_git hash-object --stdin) || return 1
+	while IFS= read -r -d '' entry; do
+		found+=("${entry#*$'\t'}")
+	done < <(shadow_git ls-files -s -z |
+		grep -zE "^(100644 $empty_blob|100755 $empty_blob|120000 $devnull_blob) ")
+	((${#found[@]})) || return 0
+	if [[ -f $real_index ]]; then
+		mapfile -d '' tracked < <(index_file=$real_index GIT_LITERAL_PATHSPECS=1 \
+			shadow_git ls-files -z -- "${found[@]}")
+	fi
+	local -A keep=()
+	for path in "${tracked[@]}"; do keep[$path]=1; done
+	for path in "${found[@]}"; do
+		[[ -n ${keep[$path]:-} ]] || printf '%s\0' "$path"
+	done | shadow_git update-index -z --force-remove --stdin
 }
 
 # Hash of the working tree as `git add --all` would stage it, so ignored
@@ -72,16 +110,30 @@ shadow_git() {
 # add (unreadable, sockets) are skipped, not fatal. Serialised per
 # repository: parallel tool calls fire hooks at the same time.
 tree() {
-	local real
 	(
 		flock 9
-		if [[ ! -f $state/index ]]; then
-			real=$(git -C "$top" rev-parse --path-format=absolute --git-path index)
-			if [[ -f $real ]]; then
-				cp "$real" "$state/index"
-			fi
+		# Same object format as the repository, whose index and objects it reads.
+		if [[ ! -d $state/git ]]; then
+			git init -q --bare --object-format="$(git -C "$top" rev-parse --show-object-format)" \
+				"$state/git" >/dev/null 2>&1 || return 1
+		fi
+		mkdir -p "$state/git/info"
+		# The repository's ignore rules, read as plain data.
+		if [[ -f $exclude ]]; then
+			cp "$exclude" "$state/git/info/exclude"
+		else
+			: >"$state/git/info/exclude"
+		fi
+		if [[ ! -f $state/index && -f $real_index ]]; then
+			cp "$real_index" "$state/index"
+			# A split index (core.splitIndex) names a shared index that git
+			# looks for next to the index file: bring it along, then merge
+			# it in. (The real index, read in place, finds its own.)
+			cp "${real_index%/*}"/sharedindex.* "$state/" 2>/dev/null || true
+			shadow_git update-index --no-split-index >/dev/null 2>&1 || rm -f "$state/index"
 		fi
 		shadow_git add --all --ignore-errors -- . >/dev/null 2>&1 || true
+		drop_placeholders >/dev/null 2>&1 || true
 		shadow_git write-tree 2>/dev/null
 	) 9>"$state/lock"
 }
@@ -221,7 +273,7 @@ SessionStart)
 	find "$state_root" -mindepth 1 -maxdepth 1 -type d -mtime +30 -exec rm -rf {} + 2>/dev/null || true
 	for dir in "${CLAUDE_PROJECT_DIR:-}" "$cwd"; do
 		if t=$(toplevel "$dir"); then
-			use_repo "$t"
+			use_repo "$t" || continue
 			track
 		fi
 	done
@@ -229,7 +281,7 @@ SessionStart)
 
 PreToolUse)
 	t=$(toplevel "$cwd") || exit 0
-	use_repo "$t"
+	use_repo "$t" || exit 0
 	track
 	if [[ -f $state/start ]] && runs_check; then
 		tree >"$state/pending" || rm -f "$state/pending"
@@ -238,7 +290,7 @@ PreToolUse)
 
 PostToolUse | PostToolUseFailure)
 	t=$(toplevel "$cwd") || exit 0
-	use_repo "$t"
+	use_repo "$t" || exit 0
 	[[ -f $state/start ]] || exit 0
 	# An interrupted run proves nothing either way.
 	[[ $(field .is_interrupt) != true && $(field .tool_response.interrupted) != true ]] || exit 0
@@ -260,8 +312,9 @@ Stop)
 	if t=$(toplevel "${CLAUDE_PROJECT_DIR:-$cwd}"); then
 		# No SessionStart seen (the gate was installed mid-session): start
 		# counting from here.
-		use_repo "$t"
-		track
+		if use_repo "$t"; then
+			track
+		fi
 	fi
 	[[ -d $session_dir ]] || exit 0
 	blocks=() warnings=()
@@ -269,7 +322,13 @@ Stop)
 		[[ -f $top_file ]] || continue
 		t=$(<"$top_file")
 		[[ -d $t ]] || continue
-		use_repo "$t"
+		# The sandbox can write .git/commondir, which points every git run
+		# outside it (yours, the status line, hooks) at another config and
+		# hooks. A repository's own .git directory never has one.
+		if [[ -d $t/.git && ! -L $t/.git && -e $t/.git/commondir ]]; then
+			warnings+=("claude-check-gate: $t/.git/commondir exists, so git in $t now runs another git dir's config and hooks. Check it before running git there.")
+		fi
+		use_repo "$t" || continue
 		judge
 		case $verdict in
 		block) blocks+=("$message") ;;
@@ -277,7 +336,8 @@ Stop)
 		esac
 	done
 	if ((${#blocks[@]})); then
-		jq -n --arg r "$(printf '%s\n' "${blocks[@]}")" '{decision: "block", reason: $r}'
+		jq -n --arg r "$(printf '%s\n' "${blocks[@]}")" --arg m "$(printf '%s\n' "${warnings[@]}")" \
+			'{decision: "block", reason: $r} + (if $m == "" then {} else {systemMessage: $m} end)'
 	elif ((${#warnings[@]})); then
 		jq -n --arg m "$(printf '%s\n' "${warnings[@]}")" '{systemMessage: $m}'
 	fi
