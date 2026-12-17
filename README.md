@@ -99,12 +99,10 @@ until a host sets a key. Hosts opt in.
    activation prints a `sudo .../non-nixos-gpu-setup` command; run it
    once.
 
-6. Docker Sandboxes (`sbx`) needs KVM, and the Nix-installed `docker`
-   CLI talks to rootless podman's socket (`programs/sbx.nix`):
+6. Docker Sandboxes (`sbx`, `programs/sbx.nix`) needs KVM:
 
    ```bash
    sudo usermod -aG kvm "$USER"
-   systemctl --user enable --now podman.socket
    ```
 
 7. Log in again so the session picks up the new `PATH`, fonts, shell

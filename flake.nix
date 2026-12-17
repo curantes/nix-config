@@ -15,7 +15,7 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Docker Sandboxes baseline and templates; only bin/sbx-claude is used.
+    # Docker Sandboxes baseline and kits; only bin/sbx-claude is used.
     sbx-config = {
       url = "github:curantes/sbx-config";
       flake = false;
@@ -156,7 +156,7 @@
       };
 
       # `nix build .#cship` tests a version bump without a full switch.
-      # claude-check-gate and claude-skills are also what sbx templates install.
+      # claude-check-gate and claude-skills are also what the claude-nix sbx kit installs.
       packages = forAllSystems (system: {
         inherit (pkgsFor system)
           cship
