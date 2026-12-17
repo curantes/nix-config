@@ -256,7 +256,8 @@ in
           checkGateHook
         ];
         # The gate: Claude can't finish while changed files haven't passed
-        # the project's check (`just check`, else `nix flake check`).
+        # the project's check (git config claude.checkCommand, else
+        # `just check`, else `nix flake check`).
         # PreToolUse runs on every tool so a repository the session
         # enters (a worktree, say) is watched from before its first edit.
         PostToolUseFailure = [ checkGateHook ];
@@ -292,10 +293,11 @@ in
       - Prefer `rg`, `fd` and `ast-grep` for searching.
       - Commits you make are unsigned on purpose; don't try to sign them.
       - Before you finish a change, run the project's check from the repo
-        root as a standalone command: `just check` if the justfile has that
-        recipe, else `nix flake check`. A Stop hook blocks finishing until
-        it has run on the final working tree (Markdown/docs-only changes
-        excepted).
+        root as a standalone command: `git config claude.checkCommand` if
+        set, else `just check` if the justfile has that recipe and it takes
+        no arguments, else `nix flake check`. A Stop hook blocks finishing
+        until it has run on the final working tree (Markdown/docs-only
+        changes excepted).
       - Before saying a change to more than one file is done, run the
         built-in `/code-review` at `medium` on your own diff and fix what
         it confirms (docs-only and one-line changes excepted).

@@ -168,8 +168,10 @@ to `main`.
 `pkgs/claude-check-gate` is a set of hooks (wired up in
 `programs/claude-code.nix`): Claude can't end a turn while files changed
 since the session entered a repository haven't passed that repository's
-check, `just check` if the justfile has that recipe, else `nix flake
-check`, run in the foreground from the repository root. It compares
+check, run in the foreground from the repository root: the command in
+`git config claude.checkCommand` if set, else `just check` if the
+justfile has a `check` recipe that runs without arguments, else `nix
+flake check`. It compares
 working-tree hashes, so edits made through Bash or by subagents count
 too, and a check only counts if the tree didn't change while it ran.
 Worktrees and other repositories the session works in are watched from
@@ -194,6 +196,11 @@ its first tool call there.
   purpose: that would run the repository's justfile unsandboxed. Such
   repositories pass the gate in sbx, or with `nix flake check` and no
   `check` recipe.
+- `git config claude.checkCommand "just lint"` names a check that can
+  run in the sandbox, for a repository whose own (image builds, root)
+  can't. A run counts only if it is those words exactly, with nothing
+  chained, redirected or quoted. Like `claude.checkGate`, it lives in
+  `.git/config`, which the sandbox can't write.
 
 Opt a repository out with `git config claude.checkGate false`. Run the
 tests on their own with `nix build .#claude-check-gate.tests.bats`.
