@@ -70,12 +70,14 @@ until a host sets a key. Hosts opt in.
    export NIX_CONFIG='experimental-features = nix-command flakes'
    ```
 
-3. Clone the repo. It is private and `gh` is not installed yet, so use a
-   temporary one:
+3. **purple only:** clone the repo. It is public, so HTTPS works before
+   any SSH key exists; after the first activation git fetches and pushes
+   it over SSH (see [Post-quantum crypto](#post-quantum-crypto)). A work
+   machine skips steps 3 and 4 and creates its own flake instead (see
+   [Work machines](#work-machines)), then continues at step 5.
 
    ```bash
-   nix run nixpkgs#gh -- auth login
-   nix run nixpkgs#gh -- repo clone curantes/nix-config ~/.config/home-manager
+   git clone https://github.com/curantes/nix-config ~/.config/home-manager
    ```
 
 4. **purple only:** restore the age key to `~/.config/sops/age/keys.txt`
@@ -106,8 +108,8 @@ until a host sets a key. Hosts opt in.
    ```
 
 7. Log in again so the session picks up the new `PATH`, fonts, shell
-   and `kvm` group. Run `gh auth login` again with the now-installed
-   `gh`, then `sbx login`. Apply the hardened sbx baseline once with
+   and `kvm` group. Run `gh auth login` with the now-installed `gh`,
+   then `sbx login`. Apply the hardened sbx baseline once with
    [sbx-config](https://github.com/curantes/sbx-config)'s
    `policy/apply.sh`; after that, `sc` (`sbx-claude`) starts or resumes
    a clone-mode Claude sandbox for the repository you're in.
@@ -134,9 +136,11 @@ until a host sets a key. Hosts opt in.
    the global one and disables the guard. To opt a single repo out, run
    `git config leakguard.enabled false` in it.
 
-9. Create the SSH key the host's `programs.git.signing.key` points to,
-   and add it to GitHub twice: as an authentication key and as a
-   signing key. See [Signing](#signing).
+9. Create the SSH key the host's `programs.git.signing.key` points to
+   (purple: Ed25519 with a passphrase; work: a FIDO key), and add it to
+   GitHub twice: as an authentication key and as a signing key. Add a
+   new machine's signing key to purple's `allowedSigners` too, or purple
+   reports its commits as unsigned. See [Signing](#signing).
 
 ## Day to day
 
@@ -373,14 +377,26 @@ A work machine is configured in a private flake on the employer's git
 host, which imports this one as an input. Employer-specific values (git
 email, hosts, repos) stay there; this repo holds nothing about it.
 
+Bootstrap it with steps 1 and 2, then create the flake in place of steps
+3 and 4:
+
 ```bash
 mkdir ~/.config/home-manager && cd ~/.config/home-manager
 nix flake init -t github:curantes/nix-config#work
 ```
 
-Set `username` in `flake.nix` and your details in `home.nix`, commit,
-then activate it as in step 5 of the bootstrap. `nfu` updates the
-`nix-config` input, which pins nixpkgs and home-manager too.
+Set `username` in `flake.nix` and your details in `home.nix`, then
+`git init && git add -A` (flakes only read tracked files) and continue
+at step 5. `nfu` updates the `nix-config` input, which pins nixpkgs and
+home-manager too.
+
+The template's `home.nix` has commented examples of what a work machine
+usually adds: its own SSH hosts, `nix-config.ssh.requirePostQuantum`,
+and extra hosts for Claude Code's sandbox (an internal package mirror,
+say). `programs.claude-code.settings` is a JSON-typed option, so lists
+set there are appended to the shared ones (`allowedDomains`,
+`permissions.deny`) rather than replacing them. Managed settings that
+IT installs for Claude Code take precedence over all of these.
 
 `checks.generic` builds the template's `home.nix` in this repo's CI, so a
 change here that would break a consuming flake fails before it is
