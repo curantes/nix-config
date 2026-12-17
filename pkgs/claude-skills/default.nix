@@ -1,6 +1,6 @@
 # Claude Code skill packs, rebuilt as Markdown-only plugins: one directory
 # per pack under $out, for programs.claude-code.plugins (programs/
-# claude-skills.nix) and for sbx templates.
+# claude-skills.nix) and for sbx-config's claude-nix kit.
 #
 # The manifests are generated here from an allowlist of metadata keys, not
 # copied, so a pack can't add hooks, MCP or LSP servers through its own
