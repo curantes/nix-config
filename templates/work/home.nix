@@ -2,8 +2,9 @@
 # nix-config's homeModules (flake.nix); override its options here.
 { config, ... }:
 {
-  # Release this machine was first installed with; don't bump it.
-  home.stateVersion = "26.05";
+  # Release this machine was first installed with; set it once to the
+  # current home-manager release and don't bump it afterwards.
+  home.stateVersion = "26.11";
 
   programs.git = {
     settings.user = {
@@ -22,4 +23,19 @@
     "git@github.com:curantes/**"
     "https://github.com/curantes/**"
   ];
+
+  # Make every SSH connection use a post-quantum key exchange (github.com
+  # always does). Hosts that can't go in ~/.ssh/config.local with their
+  # own KexAlgorithms.
+  # nix-config.ssh.requirePostQuantum = true;
+
+  # SSH hosts of this machine only.
+  # programs.ssh.settings."git.example.com".User = "git";
+
+  # Hosts Claude Code's sandboxed commands may reach, e.g. an internal
+  # package mirror. Lists set here are appended to nix-config's instead
+  # of replacing them; the same goes for permissions.deny.
+  # programs.claude-code.settings.sandbox.network.allowedDomains = [
+  #   "registry.example.com"
+  # ];
 }
