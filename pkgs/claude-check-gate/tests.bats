@@ -305,6 +305,129 @@ assert_warned() {
 	assert_silent
 }
 
+# use_justfile CONTENT: commit a justfile with CONTENT (printf format).
+use_justfile() {
+	# shellcheck disable=SC2059
+	printf "$1" >"$repo/justfile"
+	git -C "$repo" add justfile
+	git -C "$repo" commit -qm just
+}
+
+@test "a check recipe that needs arguments falls back to nix flake check" {
+	local recipe n=0
+	for recipe in 'check image version="latest":' '@check image:' 'check +images:' \
+		'check $image: lint' 'check name="a b c" image:'; do
+		use_justfile "$recipe\n\techo checking\n"
+		session=r$((++n))
+		start
+		echo "echo $RANDOM" >"$repo/main.sh"
+		bash_ok 'just check'
+		if passed; then
+			echo "counted just check for: $recipe"
+			return 1
+		fi
+		run stop
+		assert_blocked
+		[[ $(jq -r .reason <<<"$output") == *'`nix flake check`'* ]]
+	done
+}
+
+@test "a check recipe whose parameters all have defaults counts" {
+	local recipe n=0
+	for recipe in 'check target="all":' 'check *args:' '@check a = "x: y" b=(env("B") + "z") c=`echo q`:' \
+		"check mode='fast' *rest: lint"; do
+		use_justfile "$recipe\n\techo checking\n"
+		session=r$((++n))
+		start
+		echo "echo $RANDOM" >"$repo/main.sh"
+		bash_ok 'just check'
+		if ! passed; then
+			echo "didn't count just check for: $recipe"
+			return 1
+		fi
+	done
+}
+
+@test "only arguments-needing check recipes and no flake: warns, naming claude.checkCommand" {
+	use_justfile 'check image:\n\techo checking\n'
+	git -C "$repo" rm -q flake.nix
+	git -C "$repo" commit -qm 'no flake'
+	start
+	echo 'echo changed' >"$repo/main.sh"
+	run stop
+	assert_warned
+	[[ $(jq -r .systemMessage <<<"$output") == *claude.checkCommand* ]]
+}
+
+@test "git config claude.checkCommand replaces detection, word for word" {
+	use_justfile 'check:\n\techo checking\n\nlint:\n\techo linting\n'
+	git -C "$repo" config claude.checkCommand 'just lint'
+	start
+	echo 'echo changed' >"$repo/main.sh"
+	local cmd
+	for cmd in 'just check' 'nix flake check' 'just lint --fix' 'just' 'just lint && true' \
+		'just lint | tail' 'just lint > /dev/null' 'just "lint"' 'just lintx'; do
+		bash_ok "$cmd"
+		if passed; then
+			echo "counted: $cmd"
+			return 1
+		fi
+	done
+	run stop
+	assert_blocked
+	[[ $(jq -r .reason <<<"$output") == *'`just lint`'* ]]
+	bash_ok '  just   lint '
+	passed
+	run stop
+	assert_silent
+}
+
+@test "claude.checkCommand set to nix flake check takes no extra flags" {
+	git -C "$repo" config claude.checkCommand 'nix flake check'
+	start
+	echo 'echo changed' >"$repo/main.sh"
+	bash_ok 'nix flake check -L'
+	run passed
+	[[ $status -ne 0 ]]
+	bash_ok 'nix flake check'
+	passed
+}
+
+@test "an empty claude.checkCommand keeps detection" {
+	git -C "$repo" config claude.checkCommand ' '
+	start
+	echo 'echo changed' >"$repo/main.sh"
+	run stop
+	[[ $(jq -r .reason <<<"$output") == *'`nix flake check`'* ]]
+	bash_ok 'nix flake check'
+	run stop
+	assert_silent
+}
+
+@test "a claude.checkCommand no run can match warns instead of blocking" {
+	git -C "$repo" config claude.checkCommand 'just lint && just test'
+	start
+	echo 'echo changed' >"$repo/main.sh"
+	run stop
+	assert_warned
+	[[ $(jq -r .systemMessage <<<"$output") == *'isn'"'"'t a plain command'* ]]
+}
+
+@test "giving up on an undetected check suggests claude.checkCommand, a set one doesn't" {
+	start
+	echo 'echo changed' >"$repo/main.sh"
+	for _ in 1 2 3; do run stop true; done
+	run stop true
+	assert_warned
+	[[ $(jq -r .systemMessage <<<"$output") == *'config claude.checkCommand'* ]]
+	git -C "$repo" config claude.checkCommand 'just lint'
+	echo 'echo again' >"$repo/main.sh"
+	for _ in 1 2 3; do run stop true; done
+	run stop true
+	assert_warned
+	[[ $(jq -r .systemMessage <<<"$output") != *'config claude.checkCommand'* ]]
+}
+
 @test "no check command: stop is allowed with a warning" {
 	git -C "$repo" rm -q flake.nix
 	git -C "$repo" commit -qm 'no flake'

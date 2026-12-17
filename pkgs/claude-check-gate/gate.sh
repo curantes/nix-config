@@ -30,14 +30,18 @@
 # tree would otherwise change between any two hooks. A real empty file
 # rarely changes what the check sees.
 #
-# The check command is `just check` when a justfile has a `check` recipe,
-# else `nix flake check` when there is a flake.nix, else there is none and
-# Stop only warns. Changes to Markdown files and docs/ alone need no check.
+# The check command is the repository's git config claude.checkCommand
+# when set: a run counts only if it is those words exactly, under the same
+# rules (no chaining, redirection or substitution). Else it is `just check`
+# when a justfile has a `check` recipe that runs without arguments (every
+# parameter has a default or is `*variadic`), else `nix flake check` when
+# there is a flake.nix, else there is none and Stop only warns. Changes to Markdown files and docs/ alone need no check.
 # Unchecked changes block a finish at most $max_blocks times per tree, then
 # Stop lets Claude finish and warns the user, so a check that can't run
 # (permission denied, no nix) doesn't loop an unattended session forever.
 # Opt a repository out with: git config claude.checkGate false
-# (.git/config is read-only inside the sandbox, so Claude can't.)
+# Name its check with:        git config claude.checkCommand "just lint"
+# (.git/config is read-only inside the sandbox, so Claude can't do either.)
 
 max_blocks=3
 
@@ -151,35 +155,68 @@ track() {
 	fi
 }
 
+# Whether justfile FILE has a `check` recipe (optionally quiet; not a
+# `check := ...` assignment) that plain `just check` can run: each of its
+# parameters has a default or is `*variadic`. Strings, backticks and
+# (expressions) are blanked first, so spaces, colons and `=` inside
+# defaults don't count.
+runnable_check_recipe() {
+	local line word required
+	local -a params
+	# shellcheck disable=SC2016 # the backticks are sed's, not the shell's
+	while IFS= read -r line; do
+		[[ $line =~ ^@?check(([[:space:]][^:]*)?):([^=]|$) ]] || continue
+		read -ra params <<<"${BASH_REMATCH[1]}"
+		required=false
+		for word in "${params[@]}"; do
+			[[ $word == *=* || $word == \** ]] || required=true
+		done
+		[[ $required == true ]] || return 0
+	done < <(sed -E -e 's/"([^"\\]|\\.)*"/S/g' -e "s/'[^']*'/S/g" -e 's/`[^`]*`/S/g' \
+		-e ':p' -e 's/\([^()]*\)/S/' -e 'tp' -e 's/[[:space:]]*=[[:space:]]*/=/g' "$1")
+	return 1
+}
+
+# Sets expected to the current repository's check command (empty if it has
+# none) and exact to whether it came from claude.checkCommand, which a run
+# must match word for word.
 check_command() {
 	local f
+	exact=false
+	if expected=$(git -C "$top" config --get claude.checkCommand 2>/dev/null) &&
+		[[ $expected == *[![:space:]]* ]]; then
+		exact=true
+		return
+	fi
+	expected=""
 	for f in justfile Justfile .justfile; do
 		[[ -f $top/$f ]] || continue
-		# A `check` recipe (optionally quiet, with parameters), not a
-		# `check := ...` assignment.
-		if grep -E '^@?check([[:space:]][^:]*)?:' "$top/$f" | grep -Evq '^@?check[[:space:]]*:='; then
-			echo "just check"
+		if runnable_check_recipe "$top/$f"; then
+			expected="just check"
 			return
 		fi
 	done
 	if [[ -f $top/flake.nix ]]; then
-		echo "nix flake check"
+		expected="nix flake check"
 	fi
 }
 
-# Whether a Bash command is exactly the check: no chaining, redirection or
-# substitution (`nix flake check || true` must not count), and for nix only
-# flags that don't skip anything (`--no-build` would).
+# Whether a command line is plain words: no chaining, redirection,
+# substitution, quotes or escapes.
+plain_words() {
+	[[ $1 != *[$'\n'\;\&\|\<\>\$\`\(\)\{\}\\\'\"]* ]]
+}
+
+# Whether a Bash command is exactly the check in expected (and exact): plain
+# words (`nix flake check || true` must not count), the same words as the
+# check, except that a detected `nix flake check` may add flags that don't
+# skip anything (`--no-build` would).
 is_check() {
-	local cmd=$1 expected=$2 word
-	local -a words
-	[[ $cmd != *[$'\n'\;\&\|\<\>\$\`\(\)\{\}\\\'\"]* ]] || return 1
+	local cmd=$1 word
+	local -a words want
+	plain_words "$cmd" || return 1
 	read -ra words <<<"$cmd"
-	case $expected in
-	"just check")
-		[[ ${#words[@]} -eq 2 && ${words[0]} == just && ${words[1]} == check ]]
-		;;
-	"nix flake check")
+	if [[ $exact == false && $expected == "nix flake check" ]]; then
 		[[ ${#words[@]} -ge 3 && ${words[0]} == nix && ${words[1]} == flake && ${words[2]} == check ]] || return 1
 		for word in "${words[@]:3}"; do
 			case $word in
@@ -187,9 +224,10 @@ is_check() {
 			*) return 1 ;;
 			esac
 		done
-		;;
-	*) return 1 ;;
-	esac
+		return 0
+	fi
+	read -ra want <<<"$expected"
+	((${#want[@]})) && [[ "${words[*]}" == "${want[*]}" ]]
 }
 
 # Sets expected when this tool call runs the current repository's check in
@@ -201,8 +239,8 @@ runs_check() {
 	[[ $(field .tool_input.run_in_background) != true ]] || return 1
 	[[ $(realpath -e "$cwd" 2>/dev/null) == "$top" ]] || return 1
 	enabled || return 1
-	expected=$(check_command)
-	[[ -n $expected ]] && is_check "$(field .tool_input.command)" "$expected"
+	check_command
+	[[ -n $expected ]] && is_check "$(field .tool_input.command)"
 }
 
 # Decide about one repository at Stop: sets verdict to ok, warn or block,
@@ -232,9 +270,13 @@ judge() {
 		[[ $code == true ]] || return 0
 	fi
 
-	expected=$(check_command)
+	check_command
 	if [[ -z $expected ]]; then
-		verdict=warn message="$top has no \`just check\` recipe and no flake.nix, so its changes weren't checked."
+		verdict=warn message="$top has no claude.checkCommand, no \`just check\` recipe that runs without arguments and no flake.nix, so its changes weren't checked."
+		return 0
+	fi
+	if [[ $exact == true ]] && ! plain_words "$expected"; then
+		verdict=warn message="claude.checkCommand in $top isn't a plain command (it chains, redirects, quotes or substitutes), so no run of it counts and its changes weren't checked: $expected"
 		return 0
 	fi
 
@@ -261,6 +303,9 @@ judge() {
 	[[ $blocked_tree == "$current" ]] || blocked_count=0
 	if ((blocked_count >= max_blocks)); then
 		verdict=warn message="Claude finished without running \`$expected\` on the changes in $top."
+		if [[ $exact == false ]]; then
+			message+=" If it can't run in Claude's sandbox, name a check that can: git -C $top config claude.checkCommand '<command>'"
+		fi
 		return 0
 	fi
 	echo "$current $((blocked_count + 1))" >"$state/blocked"
