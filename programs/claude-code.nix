@@ -291,13 +291,18 @@ in
         nix-config modules it imports) and run `nh home switch` instead of
         editing them.
       - Prefer `rg`, `fd` and `ast-grep` for searching.
-      - A tool that isn't installed is no blocker. If the project has a flake
-        dev shell, it may just not be loaded. Else get it with
-        `nix build --no-link --print-out-paths nixpkgs#<tool>` as a standalone
-        command (it runs outside the sandbox, so only nixpkgs and never
-        `--impure`) and run the binary from the printed store path. `nix run`,
-        `nix shell` and `nix develop` fail: the sandbox blocks the nix-daemon
-        socket.
+      - A project's tools come from its flake's dev shell, loaded by
+        nix-direnv. If the project needs one that's missing there, add it to
+        the dev shell; if the project has no flake, suggest adding one.
+        Changes load on the host when the user runs `nix-direnv-reload` and
+        restarts Claude Code from that shell.
+      - Until then, and for one-off tools, a missing tool is no blocker: run
+        `nix build --no-link --print-out-paths nixpkgs#<tool>` as a
+        standalone command (with `--inputs-from .` for the version the
+        project's flake pins), then the binary from the printed store path.
+        It runs outside the sandbox: only nixpkgs, never `--impure`. `nix
+        run`, `nix shell` and `nix develop` fail in the sandbox, which
+        blocks the nix-daemon socket.
       - Commits you make are unsigned on purpose; don't try to sign them.
       - Before you finish a change, run the project's check from the repo
         root as a standalone command: `git config claude.checkCommand` if
