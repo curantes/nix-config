@@ -48,17 +48,15 @@ let
     # Only what mattpocock-skills doesn't cover. Left out on purpose:
     # finishing-a-development-branch offers to merge or push, which Claude
     # doesn't do here; the TDD, debugging, brainstorming and review skills
-    # duplicate mattpocock's; using-superpowers is what its SessionStart hook
-    # injects.
+    # duplicate mattpocock's; verification-before-completion duplicates the
+    # check gate and CLAUDE.md; using-superpowers is what its SessionStart
+    # hook injects.
     superpowers = {
       src = sources.superpowers;
       metadata = metadata sources.superpowers // {
-        description = "Selected superpowers skills: verification before completion, git worktrees";
+        description = "Selected superpowers skills: git worktrees";
       };
-      skills = [
-        "./skills/verification-before-completion"
-        "./skills/using-git-worktrees"
-      ];
+      skills = [ "./skills/using-git-worktrees" ];
     };
   };
 
