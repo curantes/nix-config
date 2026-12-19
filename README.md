@@ -459,26 +459,13 @@ machine (at least `programs.git.settings.user.name`) and add it to the
 
 ## Repository settings
 
-GitHub settings live in the repo too: `.github/rulesets/*.json` and
-`scripts/apply-repo-settings.sh`, which applies them and every other
-setting below. Edit the files, merge, then run it (needs `gh` with
-admin rights):
+The GitHub settings of this repo (the `main` ruleset, merge methods,
+Actions permissions, secret scanning) are declared in
+[curantes/.github](https://github.com/curantes/.github), together with
+those of my other repos. Change them there, not in the web UI.
 
-```bash
-scripts/apply-repo-settings.sh
-```
-
-- `main` ruleset: no deletion or force-push, changes only by PR with
-  `flake-check` green and up to date, linear history, signed commits,
-  squash merges only (title = PR title, so it must be a Conventional
-  Commit), no bypass. To push past it in an emergency, disable the ruleset
-  in the web UI and re-run the script afterwards.
-- Merged branches are deleted; no auto-merge, so Renovate PRs are
-  reviewed.
-- Actions: read-only token, can't approve PRs, actions must be pinned
-  to a full commit SHA.
-- Dependabot alerts on (Renovate reads them), Dependabot update PRs off.
-- Secret scanning and push protection once the repo is public.
-
-On a private repo GitHub Free doesn't enforce rulesets or offer secret
-scanning; the script says so and applies the rest.
+What it means here: changes to `main` only by PR with `flake-check` green
+and up to date, signed commits, resolved review threads, squash merges
+only (title = PR title, so it must be a Conventional Commit), and no
+bypass. No auto-merge, so Renovate PRs are reviewed: nixos-unstable can
+build fine and still change behaviour.
