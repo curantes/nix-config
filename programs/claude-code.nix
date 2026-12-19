@@ -291,6 +291,13 @@ in
         nix-config modules it imports) and run `nh home switch` instead of
         editing them.
       - Prefer `rg`, `fd` and `ast-grep` for searching.
+      - A tool that isn't installed is no blocker. If the project has a flake
+        dev shell, it may just not be loaded. Else get it with
+        `nix build --no-link --print-out-paths nixpkgs#<tool>` as a standalone
+        command (it runs outside the sandbox, so only nixpkgs and never
+        `--impure`) and run the binary from the printed store path. `nix run`,
+        `nix shell` and `nix develop` fail: the sandbox blocks the nix-daemon
+        socket.
       - Commits you make are unsigned on purpose; don't try to sign them.
       - Before you finish a change, run the project's check from the repo
         root as a standalone command: `git config claude.checkCommand` if
