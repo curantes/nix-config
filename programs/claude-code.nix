@@ -313,6 +313,10 @@ in
       - Before saying a change to more than one file is done, run the
         built-in `/code-review` at `medium` on your own diff and fix what
         it confirms (docs-only and one-line changes excepted).
+      - A new flake dev shell starts from the template
+        `github:curantes/nix-config#project`: `flake.nix` with lint checks,
+        and an `.envrc` with only `use flake` (programs.direnv sets the
+        cache location and manual reload for every project).
     '';
   };
 

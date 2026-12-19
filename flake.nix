@@ -144,6 +144,17 @@
         '';
       };
 
+      templates.project = {
+        path = ./templates/project;
+        description = "Dev shell and lint checks for a repository, loaded by nix-direnv";
+        welcomeText = ''
+          Add the project's tools and checks to flake.nix, then:
+            git add flake.nix .envrc && nix flake check
+            direnv allow
+            nix-direnv-reload
+        '';
+      };
+
       formatter = forAllSystems (system: (pkgsFor system).nixfmt-tree);
 
       # Local packages not in nixpkgs, available to modules as pkgs.<name>.
@@ -181,6 +192,12 @@
           pkgs = pkgsFor system;
           claudeSettings = pkgs.callPackage ./checks/claude-settings.nix { };
           claudePlugins = pkgs.callPackage ./checks/claude-plugins.nix { };
+          direnv = pkgs.callPackage ./checks/direnv.nix { };
+          # templates/project as a new repository would evaluate it.
+          project = (import ./templates/project/flake.nix).outputs {
+            self = ./templates/project;
+            inherit nixpkgs;
+          };
           configs =
             lib.mapAttrs (name: _: self.homeConfigurations.${name}) (
               lib.filterAttrs (_: home: home.system == system) homes
@@ -191,6 +208,7 @@
           ${if name == "generic" then name else "home-${name}"} = home.activationPackage;
           "claude-settings-${name}" = claudeSettings name home.config.programs.claude-code.settings;
           "claude-plugins-${name}" = claudePlugins name home;
+          "direnv-${name}" = direnv name home;
         }) configs
         // {
           claude-check-gate = pkgs.claude-check-gate.tests.bats;
@@ -199,6 +217,8 @@
           inherit (pkgs) claude-skills;
           claude-skills-validate = pkgs.claude-skills.tests.validate;
           claude-selftest = pkgs.claude-selftest.tests.bats;
+          template-project-lint = project.checks.${system}.lint;
+          template-project-shell = project.devShells.${system}.default;
         }
       );
     };

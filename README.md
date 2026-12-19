@@ -27,6 +27,7 @@ profiles/          bundles of programs, exported as homeModules
   dev.nix            Claude Code, Docker Sandboxes
 programs/          one module per program
 templates/work/    starting point for a work machine's own flake
+templates/project/ starting point for a repository's dev shell and checks
 .github/           CI: `nix flake check` on PRs and pushes
 renovate.json      weekly flake.lock update PR
 pkgs/              local packages not in nixpkgs (`nix build .#cship`)
@@ -164,6 +165,26 @@ also validates each machine's Claude Code settings against the
 SchemaStore schema (`checks/claude-settings.nix`) and runs the hook
 tests. CI (`.github/workflows/check.yml`) runs it on every PR and push
 to `main`.
+
+## Project dev shells
+
+A repository's tools come from its own flake, loaded by nix-direnv, so
+the shell, CI and Claude Code use the same versions. To add one:
+
+```bash
+nix flake init -t github:curantes/nix-config#project
+git add flake.nix .envrc
+nix flake check
+direnv allow
+nix-direnv-reload   # on PATH from the next prompt on
+```
+
+Run `nix-direnv-reload` again, after reading the diff, whenever
+`flake.nix` or `flake.lock` changes: `programs/shell.nix` turns off
+direnv's automatic reload and keeps its cache in
+`~/.cache/direnv/layouts` instead of the repository's `.direnv/`. An
+agent that can write to the repository could otherwise run commands in
+your shell through either.
 
 ## Claude Code check gate
 

@@ -62,6 +62,23 @@ in
     enable = true;
     nix-direnv.enable = true; # Enables fast, cached nix-shell loads
     enableBashIntegration = true; # Automatically hooks into Bash
+
+    # Agents can write to a repository, but not to this shell: direnv asks
+    # again when .envrc changes, but runs what its cache and flake.nix say
+    # without asking. So for every project (tested by checks/direnv.nix):
+    # - the cache (dev shell, GC roots, `layout` venvs) lives outside the
+    #   repository instead of in .direnv/;
+    # - flake changes load only on `nix-direnv-reload`, also the first
+    #   time: read the diff, then run it.
+    # This file is sourced after nix-direnv's and before the .envrc.
+    stdlib = ''
+      direnv_layout_dir() {
+        local hash
+        hash=$(sha256sum <<<"$PWD")
+        echo "''${direnv_layout_dir:-''${XDG_CACHE_HOME:-$HOME/.cache}/direnv/layouts/''${PWD##*/}-''${hash:0:16}}"
+      }
+      nix_direnv_manual_reload
+    '';
   };
 
   programs.bat.enable = true;
