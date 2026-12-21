@@ -11,7 +11,7 @@
     "**Repository visibility**: curantes/nix-config and curantes/hummingbird-mirror are PUBLIC on github.com (nix-config is being made public: treat anything committed or pushed there as published)",
     "**Internal sharing / snippet hosting**: None configured — treat public paste/gist services as outside the trust boundary",
     "**Secrets management**: sops-nix (secrets/secrets.yaml in curantes/nix-config, purple machine only) — never print or decrypt secrets",
-    "**Default / protected branches**: main is the default branch in both repos and is protected by a ruleset; in curantes/nix-config it is declared in .github/rulesets/main.json and applied with scripts/apply-repo-settings.sh",
+    "**Default / protected branches**: main is the default branch in both repos and is protected by a ruleset, which is declared in curantes/.github and applied with that repo's scripts/repo-settings.sh",
     "**CI/CD deploy targets**: None configured",
     "**Network posture**: None configured",
     "**Host containment**: Bash commands run in Claude Code's bubblewrap sandbox (writes limited to the working directories, network through an allowlisting proxy). File tools, hooks, MCP servers and the excluded commands (nix build, nix flake check/update/metadata, git push/pull/fetch) run uncontained on an ordinary developer machine with open internet",
