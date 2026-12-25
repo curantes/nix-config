@@ -405,7 +405,7 @@ in
       cship = {
         lines = [
           "$directory$git_branch$git_status"
-          "$cship.model $cship.effort $cship.context_bar $cship.cost $cship.usage_limits"
+          "$cship.model $cship.effort $cship.context_bar $cship.cost $cship.usage_limits $cship.usage_limits.fable"
         ];
 
         model = {
@@ -445,6 +445,9 @@ in
         usage_limits = {
           five_hour_format = "󰔟 5h {pct}% ({reset})";
           seven_day_format = "󰃭 7d {pct}% ({reset})";
+          # Fable's own weekly limit, from the usage API; hidden while the API
+          # reports none. Coloured by its own percentage.
+          fable_format = "󰃭 Fable {pct}% ({reset})";
           separator = " ";
           style = "fg:${subtext1}";
           warn_threshold = 60.0;
