@@ -133,7 +133,7 @@ in
 
     # --- Nix Maintenance & Cleanup ---
     # Manual run of the weekly nh-clean timer (programs/nh.nix)
-    nix-clean = "nh clean user --keep-since 7d --keep 5";
+    nix-clean = "nh clean user ${lib.escapeShellArgs config.programs.nh.clean.extraArgs}";
     # --- Nix Utility ---
     # Fast search for Nix packages
     nix-search = "nix search nixpkgs";
