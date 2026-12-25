@@ -18,8 +18,8 @@ let
 in
 {
   options.nix-config.claude-code.skills.enable = lib.mkEnableOption ''
-    the Claude Code skill packs from pkgs/claude-skills (mattpocock-skills
-    and selected superpowers skills), installed as personal plugins'';
+    the Claude Code skill packs from pkgs/claude-skills (selected
+    mattpocock-skills), installed as personal plugins'';
 
   # Each pack is one symlink to its directory in the store, so Claude Code
   # finds its skills inside the folder the plugin resolves to. Not
