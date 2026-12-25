@@ -40,7 +40,8 @@ guard() {
 		while read -r _ lsha _ rsha; do
 			[[ -z $lsha || $lsha == "$zero" ]] && continue # ref deletion
 			if [[ $rsha != "$zero" ]] && git cat-file -e "$rsha^{commit}" 2>/dev/null; then
-				range="$rsha..$lsha"
+				# Not $rsha..$lsha: after merging main, that has main's commits too.
+				range="$lsha --not $rsha --remotes=$1"
 			else
 				range="$lsha --not --remotes=$1" # new branch or unknown remote tip
 			fi
