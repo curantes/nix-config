@@ -27,9 +27,16 @@
       lua5_1
       lua51Packages.luarocks
 
-      # Nix language server and formatter; Mason installs the Lua ones
+      # nvim-treesitter builds its parsers with this
+      tree-sitter
+
+      # Language servers and formatters. Mason is off (lua/plugins/mason.lua),
+      # so whatever a plugin needs has to be added here.
       config.nix-config.nixd.package
       nixfmt
+      lua-language-server
+      stylua
+      shfmt
     ];
   };
 
