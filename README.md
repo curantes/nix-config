@@ -419,6 +419,17 @@ Code's sign-in token, look through its changes before merging.
 
 Not covered by Renovate: neovim plugins (`programs/nvim/lazy-lock.json`).
 Run `:Lazy update` about once a month; `host-check` warns after 45 days.
+The language servers and formatters Neovim uses come from nixpkgs
+(`programs/neovim.nix`), not from Mason.
+
+`hms` doesn't touch plugins that are already installed. After pulling a
+new lock file, bring the other machines to it with:
+
+```bash
+nvim --headless +qa   # installs new plugins, but may rewrite the lock file
+git restore programs/nvim/lazy-lock.json
+nvim "+Lazy restore"
+```
 
 ### Upgrading Nix
 
