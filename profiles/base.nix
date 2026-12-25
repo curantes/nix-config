@@ -39,7 +39,6 @@
     htop
     nixfmt
     ugrep
-    trivy
   ];
 
   home.sessionPath = [
