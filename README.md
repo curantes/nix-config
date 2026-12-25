@@ -151,10 +151,11 @@ until a host sets a key. Hosts opt in.
 | `nfu`        | update flake inputs (`flake.lock`)                |
 | `nup`        | `nfu`, then `hms`                                 |
 | `hml`        | list generations                                  |
-| `nix-clean`  | `nh clean user`: keep 7 days / last 5 generations, GC |
+| `nix-clean`  | `nh clean user`: keep 7 days / last 5 generations and cached dev shells, GC |
 
 Old generations are also cleaned weekly by the `nh-clean` systemd user
-timer.
+timer. After deleting or moving a project with a dev shell, remove its
+`~/.cache/direnv/layouts/<name>-*` too, or the shell stays in the store.
 
 New files must be `git add`ed before `hms` sees them: flakes only read
 tracked files.

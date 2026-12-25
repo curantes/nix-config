@@ -190,6 +190,7 @@
           claudeSettings = pkgs.callPackage ./checks/claude-settings.nix { };
           claudePlugins = pkgs.callPackage ./checks/claude-plugins.nix { };
           direnv = pkgs.callPackage ./checks/direnv.nix { };
+          nhClean = pkgs.callPackage ./checks/nh-clean.nix { };
           # templates/project as a new repository would evaluate it.
           project = (import ./templates/project/flake.nix).outputs {
             self = ./templates/project;
@@ -206,6 +207,7 @@
           "claude-settings-${name}" = claudeSettings name home.config.programs.claude-code.settings;
           "claude-plugins-${name}" = claudePlugins name home;
           "direnv-${name}" = direnv name home;
+          "nh-clean-${name}" = nhClean name home;
         }) configs
         // {
           claude-check-gate = pkgs.claude-check-gate.tests.bats;
