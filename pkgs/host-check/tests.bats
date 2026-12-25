@@ -41,7 +41,6 @@ setup() {
 	export GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 	git init -q "$HOST_CHECK_CHECKOUT"
 	commit 1 programs/nvim/lazy-lock.json
-	commit 1 pkgs/cship.nix
 }
 
 mock() {
@@ -73,7 +72,7 @@ only_warning() {
 	[ "$status" -eq 0 ]
 	[[ $output != *WARN* ]]
 	[[ $output != *skip* ]]
-	[ "$(grep -c '^ok' <<<"$output")" -eq 9 ]
+	[ "$(grep -c '^ok' <<<"$output")" -eq 8 ]
 }
 
 @test "an outdated daemon warns, even when the installed nix is new" {
@@ -168,17 +167,16 @@ only_warning() {
 	only_warning "firewall: ufw is enabled, but"
 }
 
-@test "a pin older than 45 days warns, a newer commit elsewhere doesn't help" {
+@test "plugins older than 45 days warn, a newer commit elsewhere doesn't help" {
 	rm -rf "$HOST_CHECK_CHECKOUT/.git"
 	git init -q "$HOST_CHECK_CHECKOUT"
 	commit 46 programs/nvim/lazy-lock.json
-	commit 44 pkgs/cship.nix
 	commit 0 README.md
 	only_warning "Neovim plugins: last updated 46 days ago"
 }
 
-@test "without a checkout the pins aren't checked" {
+@test "without a checkout the plugins aren't checked" {
 	HOST_CHECK_CHECKOUT='' run "$HOST_CHECK"
 	[ "$status" -eq 0 ]
-	[[ $output != *Neovim* && $output != *cship* && $output != *WARN* ]]
+	[[ $output != *Neovim* && $output != *WARN* ]]
 }

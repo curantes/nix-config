@@ -1,5 +1,7 @@
 # cship: Starship-style statusline for Claude Code (not in nixpkgs yet).
-# Bump: change version, set both hashes to lib.fakeHash, rebuild and copy the real ones.
+# Renovate opens a PR with the new version (renovate.json) but can't compute
+# the hashes. On its branch, run `nix build .#cship` twice: each run fails and
+# prints the real value of one hash, first src's, then cargoHash.
 {
   lib,
   rustPlatform,

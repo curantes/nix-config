@@ -12,12 +12,33 @@
     "enabled": true,
     "schedule": ["before 6am on monday"]
   },
+  "customManagers": [
+    {
+      "description": "The version of cship. It needs plain semver: by default Renovate reads a crate's 2.2.0 as the range ^2.2.0, and then misses 2.3.0 or writes 3.0.0 for 3.1.2.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^pkgs/cship\\.nix$/"],
+      "matchStrings": ["pname = \"(?<depName>[^\"]+)\";\\s+version = \"(?<currentValue>[^\"]+)\";"],
+      "datasourceTemplate": "crate",
+      "versioningTemplate": "semver"
+    }
+  ],
   "packageRules": [
     {
       "description": "Every flake input tracks a branch, so per-input updates would open a PR for each new upstream commit. The weekly lock file maintenance PR refreshes all inputs at once instead, like `nix flake update`.",
       "matchManagers": ["nix"],
       "matchUpdateTypes": ["digest"],
       "enabled": false
+    },
+    {
+      "description": "cship releases often, runs outside the sandbox and reads Claude Code's sign-in token: at most one PR a month, for a release that has been out for a week, and never merged automatically.",
+      "matchManagers": ["custom.regex"],
+      "matchPackageNames": ["cship"],
+      "schedule": ["* * 1 * *"],
+      "minimumReleaseAge": "7 days",
+      "automerge": false,
+      "prBodyNotes": [
+        "`flake-check` fails until both hashes in `pkgs/cship.nix` are updated; the note at the top of that file says how. Before merging, check in the changes which hosts cship contacts and which programs it runs."
+      ]
     }
   ]
 }

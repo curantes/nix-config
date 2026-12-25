@@ -3,7 +3,8 @@
 # Warns about this machine's state below home-manager, which neither
 # `nix flake check` nor a switch looks at: the Nix daemon, the owner of the
 # store, failed services, a pending reboot, disk encryption, the firewall,
-# and the pins Renovate doesn't update. It only reads and never needs root.
+# and the Neovim plugins, which Renovate doesn't update. It only reads and
+# never needs root.
 #
 # Runs after every `hms`, so it always exits 0: a warning isn't a failed
 # switch. Run it from a terminal; Claude Code's sandbox hides what it reads.
@@ -152,7 +153,6 @@ check_encryption
 check_firewall
 if [[ -n ${HOST_CHECK_CHECKOUT-} ]]; then
 	check_pin "Neovim plugins" programs/nvim/lazy-lock.json "run :Lazy update"
-	check_pin "cship" pkgs/cship.nix "see the bump note in pkgs/cship.nix"
 fi
 
 if ((warnings > 0)); then
