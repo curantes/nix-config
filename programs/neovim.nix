@@ -27,10 +27,8 @@
       lua5_1
       lua51Packages.luarocks
 
-      # Basic LSPs and formatters
-      lua-language-server
-      stylua
-      nil
+      # Nix language server and formatter; Mason installs the Lua ones
+      config.nix-config.nixd.package
       nixfmt
     ];
   };

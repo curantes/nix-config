@@ -17,6 +17,7 @@
     ../programs/catppuccin.nix
     ../programs/nh.nix
     ../programs/nix.nix
+    ../programs/nixd.nix
     ../programs/ssh.nix
     ../programs/leak-guard.nix
   ];
