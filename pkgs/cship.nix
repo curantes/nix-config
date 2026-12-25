@@ -7,14 +7,14 @@
 }:
 rustPlatform.buildRustPackage rec {
   pname = "cship";
-  version = "1.8.3";
+  version = "2.2.0";
 
   src = fetchCrate {
     inherit pname version;
-    hash = "sha256-1ZKsnf4MdPjjCYDtempmm+cl9IiUj/A1f5Hvy/FLrnA=";
+    hash = "sha256-tQV9dzUZGxXAEaNLUR9NsLu+76BpI91Or3Pw7S/zMgU=";
   };
 
-  cargoHash = "sha256-X9V/oAe7HdhLdF9YCVzzfPyKpV76o1Hrq6Tph5dpUn0=";
+  cargoHash = "sha256-ibcaxgMD/rvx6T+wtdiL3WIXr9fUdVUkGfSxoIAzAQo=";
 
   # Tests expect a Claude Code environment / network.
   doCheck = false;
