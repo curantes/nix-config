@@ -49,8 +49,8 @@
   };
   sops.secrets.atuin_key.path = "${config.xdg.dataHome}/atuin/key";
 
-  # Skill packs (mattpocock-skills, selected superpowers skills), built from
-  # pinned flake inputs as Markdown-only plugins.
+  # Skill packs (selected mattpocock-skills), built from pinned flake inputs
+  # as Markdown-only plugins.
   nix-config.claude-code.skills.enable = true;
 
   programs.claude-code = {

@@ -6,8 +6,7 @@
 # copied, so a pack can't add hooks, MCP or LSP servers through its own
 # plugin.json, and validate.sh fails the build if anything but skills ends
 # up inside. Keeping each pack a plugin keeps its namespace
-# (/mattpocock-skills:code-review), so skills can't shadow built-in ones
-# (/code-review).
+# (/mattpocock-skills:pr), so skills can't shadow built-in ones.
 #
 # sources: the packs' repositories (flake inputs, flake = false).
 {
@@ -38,25 +37,20 @@ let
   metadata = src: lib.filterAttrs (key: _: lib.elem key metadataKeys) (upstreamManifest src);
 
   packs = {
-    # Every skill the upstream plugin ships (its own list leaves out misc/,
-    # in-progress/ and deprecated/).
+    # Only the skills in use: the interview (grill-me runs grilling) and the
+    # PR template. The rest covers what Claude Code or the model does
+    # without them (code review, TDD, debugging, research) or assumes an
+    # issue tracker workflow that isn't used here.
     mattpocock-skills = {
       src = sources.mattpocock-skills;
-      metadata = metadata sources.mattpocock-skills;
-      skills = (upstreamManifest sources.mattpocock-skills).skills;
-    };
-    # Only what mattpocock-skills doesn't cover. Left out on purpose:
-    # finishing-a-development-branch offers to merge or push, which Claude
-    # doesn't do here; the TDD, debugging, brainstorming and review skills
-    # duplicate mattpocock's; verification-before-completion duplicates the
-    # check gate and CLAUDE.md; using-superpowers is what its SessionStart
-    # hook injects.
-    superpowers = {
-      src = sources.superpowers;
-      metadata = metadata sources.superpowers // {
-        description = "Selected superpowers skills: git worktrees";
+      metadata = metadata sources.mattpocock-skills // {
+        description = "Selected mattpocock skills: grilling and PR descriptions";
       };
-      skills = [ "./skills/using-git-worktrees" ];
+      skills = [
+        "./skills/productivity/grill-me"
+        "./skills/productivity/grilling"
+        "./skills/engineering/pr"
+      ];
     };
   };
 

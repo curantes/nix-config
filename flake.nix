@@ -27,10 +27,6 @@
       url = "github:mattpocock/skills";
       flake = false;
     };
-    superpowers = {
-      url = "github:obra/superpowers";
-      flake = false;
-    };
   };
 
   outputs =
@@ -42,14 +38,13 @@
       sops-nix,
       sbx-config,
       mattpocock-skills,
-      superpowers,
       ...
     }:
     let
       inherit (nixpkgs) lib;
 
       # Skill packs for pkgs/claude-skills.
-      claudeSkillSources = { inherit mattpocock-skills superpowers; };
+      claudeSkillSources = { inherit mattpocock-skills; };
 
       # Every system a configuration here may use.
       forAllSystems = lib.genAttrs [ "x86_64-linux" ];

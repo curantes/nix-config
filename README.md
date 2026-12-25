@@ -271,8 +271,7 @@ host sets `nix-config.claude-code.skills.enable` (purple does).
 
 | Pack | Skills | Invoked as |
 | --- | --- | --- |
-| [mattpocock/skills](https://github.com/mattpocock/skills) | everything its `plugin.json` lists | `/mattpocock-skills:grill-me` |
-| [obra/superpowers](https://github.com/obra/superpowers) | `using-git-worktrees` | `/superpowers:using-git-worktrees` |
+| [mattpocock/skills](https://github.com/mattpocock/skills) | `grill-me`, `grilling`, `pr` | `/mattpocock-skills:grill-me` |
 
 Plugins on the host can run hooks, MCP and LSP servers outside the
 sandbox. So the manifests are generated from an allowlist of metadata
