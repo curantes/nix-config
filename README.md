@@ -186,10 +186,10 @@ to `main`.
 `host-check` (`pkgs/host-check`) warns about what a switch and `nix flake
 check` can't see: an outdated Nix daemon, store paths that don't belong to
 root, failed services, a pending reboot, an unencrypted disk, a firewall
-that is off, and Neovim plugins or `cship` not updated for 45 days. It
-only reads, needs no root, and always exits 0. `hms` runs it after each
-switch; run it from a terminal, since Claude Code's sandbox hides what it
-reads. Its tests: `nix build .#host-check.tests.bats`.
+that is off, and Neovim plugins not updated for 45 days. It only reads,
+needs no root, and always exits 0. `hms` runs it after each switch; run it
+from a terminal, since Claude Code's sandbox hides what it reads. Its
+tests: `nix build .#host-check.tests.bats`.
 
 ## Project dev shells
 
@@ -412,10 +412,13 @@ Every machine that pulls gets the same versions. `nup` still works for
 an update you need right away; commit and push `flake.lock` afterwards
 so the other machine follows.
 
-Not covered by Renovate: neovim plugins (`programs/nvim/lazy-lock.json`,
-update with `:Lazy update`) and `pkgs/cship.nix` (see the bump note in
-the file). Update both about once a month; `host-check` warns after 45
-days.
+On the first of the month it opens a PR if there is a new `cship`. That
+one needs work before it can go green: Renovate can't compute the hashes
+(the note in `pkgs/cship.nix` says how), and since `cship` reads Claude
+Code's sign-in token, look through its changes before merging.
+
+Not covered by Renovate: neovim plugins (`programs/nvim/lazy-lock.json`).
+Run `:Lazy update` about once a month; `host-check` warns after 45 days.
 
 ### Upgrading Nix
 
