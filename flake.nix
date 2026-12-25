@@ -161,6 +161,7 @@
         claude-git-guard = final.callPackage ./pkgs/claude-git-guard { };
         claude-skills = final.callPackage ./pkgs/claude-skills { sources = claudeSkillSources; };
         claude-selftest = final.callPackage ./pkgs/claude-selftest { };
+        host-check = final.callPackage ./pkgs/host-check { };
       };
 
       # `nix build .#cship` tests a version bump without a full switch.
@@ -172,6 +173,7 @@
           claude-git-guard
           claude-skills
           claude-selftest
+          host-check
           ;
       });
 
@@ -216,6 +218,7 @@
           inherit (pkgs) claude-skills;
           claude-skills-validate = pkgs.claude-skills.tests.validate;
           claude-selftest = pkgs.claude-selftest.tests.bats;
+          host-check = pkgs.host-check.tests.bats;
           template-project-lint = project.checks.${system}.lint;
           template-project-shell = project.devShells.${system}.default;
         }

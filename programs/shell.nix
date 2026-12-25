@@ -23,14 +23,25 @@ in
 
     # zoxide's cd (below) takes flags for keywords: give `cd -P dir` and
     # the like to the builtin. Ordered after zoxide's own init (2000).
-    initExtra = lib.mkOrder 2001 ''
-      cd() {
-        case "''${1-}" in
-          -[LPe@]*) builtin cd "$@" ;;
-          *) __zoxide_z "$@" ;;
-        esac
-      }
-    '';
+    initExtra = lib.mkMerge [
+      (lib.mkOrder 2001 ''
+        cd() {
+          case "''${1-}" in
+            -[LPe@]*) builtin cd "$@" ;;
+            *) __zoxide_z "$@" ;;
+          esac
+        }
+      '')
+      # nh shows the package diff and asks before activating; the flake
+      # comes from NH_HOME_FLAKE (programs/nh.nix). host-check then warns
+      # about what a switch doesn't cover. Not an alias, so that arguments
+      # (`hms --dry`) reach nh.
+      ''
+        hms() {
+          nh home switch --ask "$@" && host-check
+        }
+      ''
+    ];
   };
 
   programs.fzf = {
@@ -125,9 +136,7 @@ in
     l = "ls -CF";
 
     # --- Home Manager Workflow ---
-    # nh shows the package diff and asks before activating; the flake comes
-    # from NH_HOME_FLAKE (programs/nh.nix).
-    hms = "nh home switch --ask";
+    # hms (switch) is a function, see programs.bash.initExtra.
     hme = "nvim ${flakeDir}"; # Quick open config in Neovim from anywhere
     hml = "home-manager generations"; # List all your active/past generations
 
