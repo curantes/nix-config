@@ -276,7 +276,7 @@ in
     # Code intelligence: Claude sees diagnostics after edits and can navigate
     # by symbol. Same server as neovim.nix.
     lspServers.nix = {
-      command = lib.getExe pkgs.nil;
+      command = lib.getExe config.nix-config.nixd.package;
       extensionToLanguage.".nix" = "nix";
     };
 
