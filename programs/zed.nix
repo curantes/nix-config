@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 {
   # Zed needs Vulkan; like Ghostty it finds the host's GPU drivers
   # through targets.genericLinux.gpu. The binary is called `zeditor`.
@@ -14,7 +14,7 @@
 
     # On Zed's PATH only. Same Nix tooling as neovim.nix.
     extraPackages = [
-      pkgs.nil
+      config.nix-config.nixd.package
       pkgs.nixfmt
     ];
 
@@ -35,10 +35,9 @@
       terminal.font_family = "UbuntuMono Nerd Font";
 
       languages.Nix.language_servers = [
-        "nil"
-        "!nixd"
+        "nixd"
+        "!nil"
       ];
-      lsp.nil.initialization_options.formatting.command = [ "nixfmt" ];
     };
   };
 }

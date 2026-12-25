@@ -101,6 +101,8 @@
             catppuccin.homeModules.catppuccin
             ./profiles/base.nix
           ];
+          # For programs/nixd.nix; as arguments for the same reason as in dev.
+          _module.args.nixd-sources = { inherit nixpkgs home-manager; };
         };
         desktop = ./profiles/desktop.nix;
         dev = {

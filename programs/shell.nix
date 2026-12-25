@@ -20,6 +20,17 @@ in
       "globstar"
       "checkjobs"
     ];
+
+    # zoxide's cd (below) takes flags for keywords: give `cd -P dir` and
+    # the like to the builtin. Ordered after zoxide's own init (2000).
+    initExtra = lib.mkOrder 2001 ''
+      cd() {
+        case "''${1-}" in
+          -[LPe@]*) builtin cd "$@" ;;
+          *) __zoxide_z "$@" ;;
+        esac
+      }
+    '';
   };
 
   programs.fzf = {
@@ -31,6 +42,12 @@ in
   programs.zoxide = {
     enable = true;
     enableBashIntegration = true;
+    # `cd` jumps to visited directories by keyword when its argument isn't
+    # a path; `cdi` picks one interactively. Replaces `z` and `zi`.
+    options = [
+      "--cmd"
+      "cd"
+    ];
   };
 
   programs.lesspipe.enable = true;
