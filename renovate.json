@@ -14,11 +14,12 @@
   },
   "customManagers": [
     {
-      "description": "The version of cship, which has no lock file Renovate could update.",
+      "description": "The version of cship. It needs plain semver: by default Renovate reads a crate's 2.2.0 as the range ^2.2.0, and then misses 2.3.0 or writes 3.0.0 for 3.1.2.",
       "customType": "regex",
       "managerFilePatterns": ["/^pkgs/cship\\.nix$/"],
       "matchStrings": ["pname = \"(?<depName>[^\"]+)\";\\s+version = \"(?<currentValue>[^\"]+)\";"],
-      "datasourceTemplate": "crate"
+      "datasourceTemplate": "crate",
+      "versioningTemplate": "semver"
     }
   ],
   "packageRules": [
