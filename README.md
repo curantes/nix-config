@@ -22,7 +22,7 @@ hosts/<host>.nix   per-machine: stateVersion, git email and signing key,
 users/<user>.nix   per-person: git name, ...
 profiles/          bundles of programs, exported as homeModules
   base.nix           shell, git, ssh, nix, neovim, starship, CLI tools,
-                     leak guard (required by the others)
+                     leak guard, host-check (required by the others)
   desktop.nix        ghostty, zed, GNOME extensions, fonts, clipboard
   dev.nix            Claude Code, Docker Sandboxes
 programs/          one module per program
@@ -37,7 +37,7 @@ secrets/           sops-encrypted secrets (purple only)
 
 | Configuration     | Machine         | Notes                                   |
 | ----------------- | --------------- | --------------------------------------- |
-| `curantes@purple` | personal laptop | sops secrets, Atuin sync, Claude skill packs |
+| `curantes@purple` | personal desktop | sops secrets, Atuin sync, Claude skill packs |
 
 `home-manager switch` picks `$USER@$(hostname)`, then `$USER`.
 
@@ -57,11 +57,25 @@ until a host sets a key. Hosts opt in.
    `programs/ghostty.nix` (see the GPU step after the first activation).
    `bubblewrap` is used by the Claude Code sandbox.
 
+   Turn the firewall on; it blocks incoming connections only:
+
+   ```bash
+   sudo ufw default deny incoming
+   sudo ufw default allow outgoing
+   sudo ufw enable
+   ```
+
 2. Install Nix (multi-user) and enable flakes:
 
    ```bash
    sh <(curl -L https://nixos.org/nix/install) --daemon
    ```
+
+   Installers before 2.35.3 left the store owned by the user; see
+   [Upgrading Nix](#upgrading-nix) on a machine set up with one. Which Nix
+   a machine runs is decided here, not by this flake: home-manager can't
+   replace the daemon. The modules only write the user's `nix.conf`, so
+   Determinate Nix should work too, but nothing here tests it.
 
    Open a new shell afterwards so `nix` is on `PATH`, and enable flakes
    for it. Don't write `~/.config/nix/nix.conf`: `programs/nix.nix`
@@ -147,7 +161,7 @@ until a host sets a key. Hosts opt in.
 
 | Alias        | Does                                              |
 | ------------ | ------------------------------------------------- |
-| `hms`        | `nh home switch --ask`: build, show package diff, confirm |
+| `hms`        | `nh home switch --ask`: build, show package diff, confirm; then `host-check` |
 | `nfu`        | update flake inputs (`flake.lock`)                |
 | `nup`        | `nfu`, then `hms`                                 |
 | `hml`        | list generations                                  |
@@ -166,6 +180,16 @@ also validates each machine's Claude Code settings against the
 SchemaStore schema (`checks/claude-settings.nix`) and runs the hook
 tests. CI (`.github/workflows/check.yml`) runs it on every PR and push
 to `main`.
+
+## Host check
+
+`host-check` (`pkgs/host-check`) warns about what a switch and `nix flake
+check` can't see: an outdated Nix daemon, store paths that don't belong to
+root, failed services, a pending reboot, an unencrypted disk, a firewall
+that is off, and Neovim plugins or `cship` not updated for 45 days. It
+only reads, needs no root, and always exits 0. `hms` runs it after each
+switch; run it from a terminal, since Claude Code's sandbox hides what it
+reads. Its tests: `nix build .#host-check.tests.bats`.
 
 ## Project dev shells
 
@@ -390,7 +414,39 @@ so the other machine follows.
 
 Not covered by Renovate: neovim plugins (`programs/nvim/lazy-lock.json`,
 update with `:Lazy update`) and `pkgs/cship.nix` (see the bump note in
-the file).
+the file). Update both about once a month; `host-check` warns after 45
+days.
+
+### Upgrading Nix
+
+Neither Renovate nor `hms` updates the Nix daemon. `host-check` warns when
+the running one is older than the Nix in nixpkgs. To upgrade upstream Nix
+(Determinate Nix has `sudo determinate-nixd upgrade`):
+
+```bash
+version=2.35.6   # the one host-check names
+sudo -i nix --extra-experimental-features nix-command upgrade-nix \
+  --profile /nix/var/nix/profiles/per-user/root/profile \
+  --upgrade-nix-store-path-url "https://releases.nixos.org/nix/nix-$version/fallback-paths.nix"
+sudo systemctl daemon-reload && sudo systemctl restart nix-daemon
+```
+
+Without `--profile` it can upgrade root's own `~/.nix-profile` instead of
+the profile the daemon starts from.
+
+If `host-check` says store paths don't belong to root, the machine was
+set up by an installer with
+[CVE-2026-110452](https://github.com/NixOS/nix/security/advisories/GHSA-hf6w-2rg9-v84g):
+the user owns the binary the root daemon runs. Before upgrading, and with
+no build running, take the files over and check that nobody changed them:
+
+```bash
+sudo find /nix/store -mindepth 1 ! -user root -exec chown -h root:root {} +
+nix store verify --recursive --no-trust /nix/var/nix/profiles/default
+```
+
+If it reports a modified path, reinstall Nix instead: a changed `nix`
+can't be trusted to repair itself.
 
 ## Work machines
 

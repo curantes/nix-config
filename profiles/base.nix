@@ -16,6 +16,7 @@
     # Also themes the CLI tools above (bat, delta, fzf, starship, ...).
     ../programs/catppuccin.nix
     ../programs/nh.nix
+    ../programs/host-check.nix
     ../programs/nix.nix
     ../programs/nixd.nix
     ../programs/ssh.nix

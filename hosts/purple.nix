@@ -1,4 +1,4 @@
-# Personal laptop: the shared modules (flake.nix) plus what is personal.
+# Personal desktop: the shared modules (flake.nix) plus what is personal.
 { config, lib, ... }:
 {
   imports = [ ../programs/sops.nix ];
