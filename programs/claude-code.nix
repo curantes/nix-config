@@ -288,8 +288,8 @@ in
       - Ubuntu with Nix + home-manager (flake at ${config.programs.nh.homeFlake}).
       - Dotfiles under ~/.config are mostly read-only symlinks into /nix/store:
         change the module that declares them (in that flake, or in the
-        nix-config modules it imports) and run `nh home switch` instead of
-        editing them.
+        nix-config modules it imports) instead of editing them, then ask
+        the user to run `! nh home switch` (it fails in the sandbox).
       - Prefer `rg`, `fd` and `ast-grep` for searching.
       - A project's tools come from its flake's dev shell, loaded by
         nix-direnv. If the project needs one that's missing there, add it to

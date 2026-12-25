@@ -74,6 +74,10 @@
       - Commit messages follow Conventional Commits 1.0.0 and https://cbea.ms/git-commit/:
         `type(scope)!: imperative summary` (lowercase, no period, ~50 chars, max 72),
         blank line, body wrapped at 72 explaining what and why, then trailers.
+      - PR descriptions use the `mattpocock-skills:pr` template with a `## Why`
+        section added at the top: one to three sentences on the problem and why
+        this approach, plus the issue link if there is one. Small PRs such as
+        lock file bumps need only Summary and Evidence.
 
       # Dependencies
 
