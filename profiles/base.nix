@@ -39,12 +39,6 @@
     nixfmt
     ugrep
     trivy
-
-    # Rust rewrites; findutils/diffutils shadow GNU find/xargs/diff/cmp,
-    # coreutils binaries are prefixed (uutils-ls, ...) and don't
-    uutils-coreutils
-    uutils-findutils
-    uutils-diffutils
   ];
 
   home.sessionPath = [
