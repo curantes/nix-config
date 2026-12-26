@@ -219,6 +219,11 @@
           claude-skills-validate = pkgs.claude-skills.tests.validate;
           claude-selftest = pkgs.claude-selftest.tests.bats;
           host-check = pkgs.host-check.tests.bats;
+          # Doesn't check that the presets in `extends` exist: no network.
+          renovate-config = pkgs.runCommand "renovate-config" { nativeBuildInputs = [ pkgs.renovate ]; } ''
+            HOME=$TMPDIR renovate-config-validator --strict --no-global ${./renovate.json}
+            touch $out
+          '';
           template-project-lint = project.checks.${system}.lint;
           template-project-shell = project.devShells.${system}.default;
         }
