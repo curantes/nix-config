@@ -16,6 +16,7 @@
       linters = pkgs: [
         pkgs.actionlint
         pkgs.shellcheck
+        pkgs.zizmor
       ];
     in
     {
@@ -38,7 +39,12 @@
           # reusable workflows only where it finds a .git.
           mkdir .git
           find . -name '*.sh' -type f -exec shellcheck {} +
-          if [ -d .github/workflows ]; then actionlint; fi
+          if [ -d .github/workflows ]; then
+            actionlint
+            # Leaves out the audits that ask GitHub: no network. Strict, or
+            # it skips a workflow it can't parse and still passes.
+            zizmor --offline --no-progress --strict-collection .github/workflows
+          fi
           touch $out
         '';
       });

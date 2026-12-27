@@ -224,6 +224,14 @@
             HOME=$TMPDIR renovate-config-validator --strict --no-global ${./renovate.json}
             touch $out
           '';
+          # Leaves out the audits that ask GitHub: no network. Strict, or it
+          # skips a workflow it can't parse and still passes.
+          zizmor = pkgs.runCommand "zizmor" { nativeBuildInputs = [ pkgs.zizmor ]; } ''
+            mkdir .github
+            cp -r ${./.github/workflows} .github/workflows
+            zizmor --offline --no-progress --strict-collection .github/workflows
+            touch $out
+          '';
           template-project-lint = project.checks.${system}.lint;
           template-project-shell = project.devShells.${system}.default;
         }

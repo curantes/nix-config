@@ -177,9 +177,9 @@ tracked files.
 `nix flake check` builds every machine's configuration, so run it after
 a change to shared modules to catch breakage on the other machine. It
 also validates each machine's Claude Code settings against the
-SchemaStore schema (`checks/claude-settings.nix`) and runs the hook
-tests. CI (`.github/workflows/check.yml`) runs it on every PR and push
-to `main`.
+SchemaStore schema (`checks/claude-settings.nix`), checks the workflows
+with zizmor and runs the hook tests. CI (`.github/workflows/check.yml`)
+runs it on every PR and push to `main`.
 
 ## Host check
 
