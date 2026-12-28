@@ -15,8 +15,7 @@ created from `templates/work`, and nothing about it is kept here. See
 
 ```
 flake.nix          inputs; homeModules, lib.mkHome and templates for
-                   other flakes; this repo's machines (homes), overlay +
-                   packages for pkgs/, checks
+                   other flakes; this repo's machines (homes)
 hosts/<host>.nix   per-machine: stateVersion, git email and signing key,
                    guarded remotes, sops, personal opt-ins
 users/<user>.nix   per-person: git name, ...
@@ -30,8 +29,9 @@ templates/work/    starting point for a work machine's own flake
 templates/project/ starting point for a repository's dev shell and checks
 .github/           CI: `nix flake check` on PRs and pushes
 renovate.json      cship updates; the rest is in the shared preset
-pkgs/              local packages not in nixpkgs (`nix build .#cship`)
-checks/            flake checks beyond building the machines
+pkgs/              local packages not in nixpkgs (`nix build .#cship`),
+                   listed in default.nix
+checks/            what `nix flake check` runs, listed in default.nix
 secrets/           sops-encrypted secrets (purple only)
 ```
 
