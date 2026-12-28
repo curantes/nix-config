@@ -39,7 +39,6 @@
     fd
     htop
     nixfmt
-    ugrep
   ];
 
   home.sessionPath = [

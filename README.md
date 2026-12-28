@@ -164,7 +164,6 @@ until a host sets a key. Hosts opt in.
 | `hms`        | `nh home switch --ask`: build, show package diff, confirm; then `host-check` |
 | `nfu`        | update flake inputs (`flake.lock`)                |
 | `nup`        | `nfu`, then `hms`                                 |
-| `hml`        | list generations                                  |
 | `nix-clean`  | `nh clean user`: keep 7 days / last 5 generations and cached dev shells, GC |
 
 Old generations are also cleaned weekly by the `nh-clean` systemd user
