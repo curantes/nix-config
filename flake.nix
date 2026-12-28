@@ -46,6 +46,13 @@
       # Skill packs for pkgs/claude-skills.
       claudeSkillSources = { inherit mattpocock-skills; };
 
+      localPackages =
+        pkgs:
+        import ./pkgs {
+          inherit (pkgs) callPackage;
+          inherit claudeSkillSources;
+        };
+
       # Every system a configuration here may use.
       forAllSystems = lib.genAttrs [ "x86_64-linux" ];
 
@@ -154,86 +161,29 @@
 
       formatter = forAllSystems (system: (pkgsFor system).nixfmt-tree);
 
-      # Local packages not in nixpkgs, available to modules as pkgs.<name>.
-      overlays.default = final: _prev: {
-        cship = final.callPackage ./pkgs/cship.nix { };
-        claude-check-gate = final.callPackage ./pkgs/claude-check-gate { };
-        claude-git-guard = final.callPackage ./pkgs/claude-git-guard { };
-        claude-skills = final.callPackage ./pkgs/claude-skills { sources = claudeSkillSources; };
-        claude-selftest = final.callPackage ./pkgs/claude-selftest { };
-        host-check = final.callPackage ./pkgs/host-check { };
-      };
+      # Local packages (pkgs/default.nix), available to modules as pkgs.<name>.
+      overlays.default = final: _prev: localPackages final;
 
       # `nix build .#cship` tests a version bump without a full switch.
       # claude-check-gate and claude-skills are also what the claude-nix sbx kit installs.
-      packages = forAllSystems (system: {
-        inherit (pkgsFor system)
-          cship
-          claude-check-gate
-          claude-git-guard
-          claude-skills
-          claude-selftest
-          host-check
-          ;
-      });
+      packages = forAllSystems (system: localPackages (pkgsFor system));
 
       # `home-manager switch` picks "$USER@$(hostname)", then "$USER".
       homeConfigurations = lib.mapAttrs (_: self.lib.mkHome) homes // {
         curantes = self.homeConfigurations."curantes@purple";
       };
 
-      # `nix flake check` builds every configuration, so a change made for
-      # one machine can't silently break another or the template. It also
-      # validates each one's Claude Code settings and runs the hook tests.
+      # Every configuration and its tests (checks/default.nix).
       checks = forAllSystems (
         system:
-        let
+        import ./checks {
+          inherit lib nixpkgs;
           pkgs = pkgsFor system;
-          claudeSettings = pkgs.callPackage ./checks/claude-settings.nix { };
-          claudePlugins = pkgs.callPackage ./checks/claude-plugins.nix { };
-          direnv = pkgs.callPackage ./checks/direnv.nix { };
-          nhClean = pkgs.callPackage ./checks/nh-clean.nix { };
-          # templates/project as a new repository would evaluate it.
-          project = (import ./templates/project/flake.nix).outputs {
-            self = ./templates/project;
-            inherit nixpkgs;
-          };
           configs =
             lib.mapAttrs (name: _: self.homeConfigurations.${name}) (
               lib.filterAttrs (_: home: home.system == system) homes
             )
             // lib.optionalAttrs (system == "x86_64-linux") { inherit generic; };
-        in
-        lib.concatMapAttrs (name: home: {
-          ${if name == "generic" then name else "home-${name}"} = home.activationPackage;
-          "claude-settings-${name}" = claudeSettings name home.config.programs.claude-code.settings;
-          "claude-plugins-${name}" = claudePlugins name home;
-          "direnv-${name}" = direnv name home;
-          "nh-clean-${name}" = nhClean name home;
-        }) configs
-        // {
-          claude-check-gate = pkgs.claude-check-gate.tests.bats;
-          claude-git-guard = pkgs.claude-git-guard.tests.bats;
-          # Building the bundle validates the pinned packs themselves.
-          inherit (pkgs) claude-skills;
-          claude-skills-validate = pkgs.claude-skills.tests.validate;
-          claude-selftest = pkgs.claude-selftest.tests.bats;
-          host-check = pkgs.host-check.tests.bats;
-          # Doesn't check that the presets in `extends` exist: no network.
-          renovate-config = pkgs.runCommand "renovate-config" { nativeBuildInputs = [ pkgs.renovate ]; } ''
-            HOME=$TMPDIR renovate-config-validator --strict --no-global ${./renovate.json}
-            touch $out
-          '';
-          # Leaves out the audits that ask GitHub: no network. Strict, or it
-          # skips a workflow it can't parse and still passes.
-          zizmor = pkgs.runCommand "zizmor" { nativeBuildInputs = [ pkgs.zizmor ]; } ''
-            mkdir .github
-            cp -r ${./.github/workflows} .github/workflows
-            zizmor --offline --no-progress --strict-collection .github/workflows
-            touch $out
-          '';
-          template-project-lint = project.checks.${system}.lint;
-          template-project-shell = project.devShells.${system}.default;
         }
       );
     };
