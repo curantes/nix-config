@@ -1,6 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>curantes/.github:renovate-config"],
+  "description": "Lock file maintenance only early on Monday, not all day as in the shared preset: there, merging the PR on Monday opens the next one. The order matters, the last preset wins.",
+  "extends": ["github>curantes/.github:renovate-config", ":maintainLockFilesWeekly"],
   "customManagers": [
     {
       "description": "The version of cship. It needs plain semver: by default Renovate reads a crate's 2.2.0 as the range ^2.2.0, and then misses 2.3.0 or writes 3.0.0 for 3.1.2.",

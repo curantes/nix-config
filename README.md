@@ -28,7 +28,8 @@ programs/          one module per program
 templates/work/    starting point for a work machine's own flake
 templates/project/ starting point for a repository's dev shell and checks
 .github/           CI: `nix flake check` on PRs and pushes
-renovate.json      cship updates; the rest is in the shared preset
+renovate.json      cship updates and the flake.lock window; the rest is in
+                   the shared preset
 pkgs/              local packages not in nixpkgs (`nix build .#cship`),
                    listed in default.nix
 checks/            what `nix flake check` runs, listed in default.nix
@@ -400,11 +401,13 @@ openssl s_client -connect example.org:443 -brief </dev/null 2>&1 | grep group
 
 ## Updates
 
-Renovate opens a PR every Monday that refreshes `flake.lock`, and keeps
-the GitHub Actions in the workflow pinned and current. `renovate.json`
-extends the preset all my repositories share, `renovate-config.json` in
+Renovate opens a PR every Monday before 4 that refreshes
+`flake.lock`, and keeps the GitHub Actions in the workflow pinned and
+current. `renovate.json` extends the preset all my repositories share,
+`renovate-config.json` in
 [curantes/.github](https://github.com/curantes/.github). Merge the PR
-once the check is green, then on each machine:
+once the check is green, but on a Monday not before 4, or Renovate may
+open another one the same day. Then on each machine:
 
 ```bash
 git pull && hms
