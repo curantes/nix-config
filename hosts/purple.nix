@@ -42,11 +42,7 @@
 
   # Sync shell history; the encryption key comes from sops, linked where
   # Atuin looks for it by default.
-  programs.atuin.settings = {
-    auto_sync = true;
-    sync_frequency = "5m";
-    sync_address = "https://api.atuin.sh";
-  };
+  programs.atuin.settings.auto_sync = true;
   sops.secrets.atuin_key.path = "${config.xdg.dataHome}/atuin/key";
 
   # Skill packs (selected mattpocock-skills), built from pinned flake inputs
