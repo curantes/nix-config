@@ -62,7 +62,6 @@
       diff = {
         algorithm = "histogram";
         colorMoved = "plain";
-        renames = true;
       };
       merge.conflictStyle = "zdiff3";
 

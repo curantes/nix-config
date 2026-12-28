@@ -23,7 +23,8 @@ require("lazy").setup({
 		lazy = false,
 		version = false, -- always use the latest git commit
 	},
-	checker = { enabled = true }, -- automatically check for plugin updates
+	-- No update checker: plugins are updated by hand about once a month, and
+	-- host-check says when.
 	performance = {
 		rtp = {
 			-- disable some rtp plugins

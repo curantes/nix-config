@@ -25,6 +25,8 @@
       # Updates come from nixpkgs, not Zed's own updater.
       auto_update = false;
 
+      base_keymap = "VSCode";
+
       telemetry = {
         diagnostics = false;
         metrics = false;

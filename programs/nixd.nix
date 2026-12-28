@@ -3,7 +3,7 @@
   lib,
   pkgs,
   # nixpkgs and home-manager, from flake.nix.
-  nixd-sources,
+  pinned-sources,
   ...
 }:
 let
@@ -12,9 +12,9 @@ let
   # the checkout, and its flake must not run before the changes are read.
   # The price is that options of other modules (catppuccin, nix-config)
   # aren't completed.
-  nixpkgs = "import ${nixd-sources.nixpkgs} { config.allowUnfree = true; }";
+  nixpkgs = "import ${pinned-sources.nixpkgs} { config.allowUnfree = true; }";
   options = ''
-    (import ${nixd-sources.home-manager}/modules {
+    (import ${pinned-sources.home-manager}/modules {
       pkgs = ${nixpkgs};
       configuration.home = {
         username = "user";
