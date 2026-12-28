@@ -303,6 +303,12 @@ in
         It runs outside the sandbox: only nixpkgs, never `--impure`. `nix
         run`, `nix shell` and `nix develop` fail in the sandbox, which
         blocks the nix-daemon socket.
+      - Read-only `gh` commands (`gh run list/view`, `gh pr view/checks`, ...)
+        run outside the sandbox with the user's login, but only as a
+        standalone command: no pipes, `;`, `&&` or `cd`. Filter with
+        `--json`/`--jq`. If gh says to log in, rerun it standalone; don't
+        fall back to the public API. `gh api` and writes stay sandboxed:
+        hand those to the user as `!` commands.
       - Commits you make are unsigned on purpose; don't try to sign them.
       - Before you finish a change, run the project's check from the repo
         root as a standalone command: `git config claude.checkCommand` if
