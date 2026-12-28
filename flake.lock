@@ -43,11 +43,11 @@
     "mattpocock-skills": {
       "flake": false,
       "locked": {
-        "lastModified": 1798407219,
-        "narHash": "sha256-eypp4zpMWzfbE2vC3VZoNG/eOM4QcpPye50PMTPE6L4=",
+        "lastModified": 1798474392,
+        "narHash": "sha256-pMzH5b/Cli220SwAfGRBClUT2EsShgoivC1O+0XPbrA=",
         "owner": "mattpocock",
         "repo": "skills",
-        "rev": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+        "rev": "558baad362af1352fb24c7998d758ba15ed8d581",
         "type": "github"
       },
       "original": {
@@ -85,11 +85,11 @@
     "sbx-config": {
       "flake": false,
       "locked": {
-        "lastModified": 1798430555,
-        "narHash": "sha256-pxMfujQ5wfkgZ2yV5PVAMCInlQWTmyxN58uvK44WKwo=",
+        "lastModified": 1798455834,
+        "narHash": "sha256-BOeO4bGzbpwFAqSY2E4xGQeo4CU67n8cqtFyhYDuEH8=",
         "owner": "curantes",
         "repo": "sbx-config",
-        "rev": "64dc9a4480dce00b55321f4e5ba828a38e4aa0fe",
+        "rev": "7bfbee0c71eb3b935669c899f7edf7e8a3b0dbbb",
         "type": "github"
       },
       "original": {
