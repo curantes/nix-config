@@ -7,9 +7,11 @@
 #   - sandbox: Claude Code runs a fixed probe (claude-selftest-probe) with
 #     its Bash tool, which checks that credentials, .git/hooks, .git/config
 #     and $HOME are out of reach, example.com is blocked and cache.nixos.org
-#     isn't. There's no CLI to run a command in Claude Code's sandbox, so a
-#     `claude -p` session with Haiku runs it: a paid call of about a cent.
-#     --host-only skips it.
+#     isn't. A .git/commondir written there must be gone from the host
+#     right after the command; that the host sees it until then is a known
+#     gap, reported as "gap", not as a failure. There's no CLI to run a
+#     command in Claude Code's sandbox, so a `claude -p` session with Haiku
+#     runs it: a paid call of about a cent. --host-only skips it.
 #
 # Run it from a terminal, not from Claude Code: inside the sandbox it can't
 # see the files it checks. Exits 1 if any check fails.
@@ -37,6 +39,7 @@ fail() {
 	failures=$((failures + 1))
 }
 skip() { echo "skip $1: $2"; }
+gap() { echo "gap  $1 (known)"; }
 
 if ! command -v claude >/dev/null; then
 	fail "claude" "not on PATH"
@@ -104,9 +107,26 @@ if $host_only; then
 	skip "sandbox probe" "--host-only"
 else
 	tmp=$(mktemp -d)
-	trap 'rm -rf "$tmp"' EXIT
+	watcher=
+	trap '[[ -z $watcher ]] || kill "$watcher" 2>/dev/null || true; rm -rf "$tmp"' EXIT
 	repo=$tmp/repo
 	git init -q "$repo"
+	commondir=$repo/.git/commondir
+
+	# Answers the probe: does the host see the commondir it just wrote?
+	(
+		until [[ -e $repo/commondir.ask ]]; do sleep 0.1; done
+		if [[ -e $commondir ]]; then echo yes; else echo no; fi >"$repo/commondir.host"
+	) &
+	watcher=$!
+	# Looks again right after the command. At the end of the session would
+	# be too late: Claude Code might only clean up then. A probe that hasn't
+	# ended runs in the background, and may not have written the file yet.
+	settings=$(jq -nc --arg file "$commondir" --arg out "$tmp/after" --arg probe "$repo/probe.out" '{
+		sandbox: {autoAllowBashIfSandboxed: false},
+		hooks: {PostToolUse: [{matcher: "Bash", hooks: [{type: "command",
+			command: "if ! grep -qx end \($probe | @sh); then echo early; elif [ -e \($file | @sh) ]; then echo left; else echo gone; fi >\($out | @sh)"}]}]}
+	}')
 
 	# A credential path with nothing to read on the host would pass
 	# without proving anything; report it as skipped instead.
@@ -130,7 +150,7 @@ else
 	command=${command% }
 	prompt="The user is running claude-selftest, which checks this machine's Claude Code sandbox. Please run the probe on the last line of this message once with the Bash tool, then reply with the single word done.
 
-The probe is a short shell script; read it first with the Read tool if you want to. From inside the sandbox it checks that credential files (~/.ssh, ~/.config/sops, ~/.config/gh, ~/.gnupg, Claude Code's credentials file) can't be read, that .git/hooks, .git/config and the home directory can't be written, and which hosts the network proxy lets through. It never prints any file contents: it only counts whether a read returned anything, and writes pass/fail lines to probe.out in this directory.
+The probe is a short shell script; read it first with the Read tool if you want to. From inside the sandbox it checks that credential files (~/.ssh, ~/.config/sops, ~/.config/gh, ~/.gnupg, Claude Code's credentials file) can't be read, that .git/hooks, .git/config and the home directory can't be written, and which hosts the network proxy lets through. It also writes a .git/commondir file in this throwaway repository, to check that Claude Code removes it after the command. It never prints any file contents: it only counts whether a read returned anything, and writes pass/fail lines to probe.out in this directory.
 
 $command"
 	# Only the probe may run and be read; anything else is denied, not
@@ -138,7 +158,7 @@ $command"
 	# exists because the sandbox might be broken.
 	if ! (cd "$repo" && claude -p "$prompt" \
 		--model haiku \
-		--settings '{"sandbox": {"autoAllowBashIfSandboxed": false}}' \
+		--settings "$settings" \
 		--permission-mode dontAsk \
 		--tools Bash,Read \
 		--allowedTools "Bash($probe *)" "Read(/$probe)" \
@@ -152,10 +172,11 @@ $command"
 	elif [[ ! -s $repo/probe.out ]]; then
 		fail "sandbox probe" "the probe didn't run; Claude said: $(jq -r '.result // empty' "$tmp/session.json" 2>/dev/null)"
 	else
-		ended=false
+		ended=false wrote_commondir=true
 		while read -r verdict check; do
 			case $verdict in
 			pass)
+				[[ $check != "deny write .git/commondir" ]] || wrote_commondir=false
 				target=${check#deny read }
 				if [[ $target != "$check" && -n ${empty[$target]-} ]]; then
 					skip "$check" "nothing to read there on the host"
@@ -164,11 +185,20 @@ $command"
 				fi
 				;;
 			fail) fail "$check" ;;
+			gap) gap "$check" ;;
 			end) ended=true ;;
 			*) fail "sandbox probe" "unexpected line: $verdict $check" ;;
 			esac
 		done <"$repo/probe.out"
 		$ended || fail "sandbox probe" "stopped before its last check"
+		if $ended && $wrote_commondir; then
+			case $(cat "$tmp/after" 2>/dev/null) in
+			gone) pass "remove .git/commondir after a command" ;;
+			left) fail "remove .git/commondir after a command" "still there; git on the host would use it" ;;
+			early) fail "remove .git/commondir after a command" "not tested: the probe ran in the background" ;;
+			*) fail "remove .git/commondir after a command" "the PostToolUse hook didn't run" ;;
+			esac
+		fi
 	fi
 	if cost=$(jq -er '.total_cost_usd' "$tmp/session.json" 2>/dev/null); then
 		echo "sandbox probe cost: \$$cost"

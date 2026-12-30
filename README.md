@@ -288,7 +288,9 @@ points every git run outside it (yours, the status line) at another git
 dir's config and hooks. A deny rule for it doesn't help: the sandbox's
 placeholder at that path would break git outside the sandbox while a
 command runs. The guard refuses to run when the file exists, and the
-check gate warns about it at Stop.
+check gate warns about it at Stop. `claude-selftest` checks that Claude Code
+removes the file from the project after each command; a background command
+keeps it there for as long as it runs.
 
 ## Claude Code skills
 
@@ -359,7 +361,9 @@ it may read) in a throwaway repository. The probe checks that nothing in
 `~/.ssh`, `~/.config/sops`, `~/.config/gh`, `~/.gnupg` or Claude's own
 credentials file reads as more than zero bytes, that `.git/hooks`,
 `.git/config` and `$HOME` can't be written, that example.com is blocked,
-and that cache.nixos.org isn't. It never prints the files' contents or
+and that cache.nixos.org isn't. It also writes a `.git/commondir`: that the
+host sees it while the command runs is the known gap described under the git
+guard (printed as `gap`), but it must be gone right after. It never prints the files' contents or
 names, only how many were readable. The prompt names no credential file,
 the model may read the probe and decline, and sandboxed commands aren't
 auto-allowed for that session. Paths with nothing to read on the host are reported as

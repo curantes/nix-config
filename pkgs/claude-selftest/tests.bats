@@ -9,7 +9,7 @@ setup() {
 	unset CLAUDE_CONFIG_DIR
 	mock=$BATS_TEST_TMPDIR/mock
 	mkdir -p "$mock/bin" "$HOME/.ssh" "$HOME/.claude/skills/pack/.claude-plugin"
-	export MOCK=$mock MOCK_P=canned
+	export MOCK=$mock MOCK_P=canned MOCK_CLEANUP=1 MOCK_HOOK=1
 	echo 'not a key' >"$HOME/.ssh/id_test"
 	echo '{"name": "pack"}' >"$HOME/.claude/skills/pack/.claude-plugin/plugin.json"
 
@@ -39,7 +39,9 @@ setup() {
 
 	# The fake CLI. claude -p: "canned" writes a passing probe result,
 	# "run" runs the probe command from the prompt's last line (outside
-	# any sandbox), "nothing" doesn't run it, "error" fails.
+	# any sandbox), "nothing" doesn't run it, "error" fails. After the
+	# command it removes .git/commondir ($MOCK_CLEANUP) and runs the
+	# PostToolUse hook ($MOCK_HOOK); "background" runs the hook first.
 	{
 		printf '#!%s\n' "$BASH"
 		cat <<-'EOF'
@@ -55,11 +57,21 @@ setup() {
 				truncated) printf 'pass write in the project\n' >probe.out ;;
 				run) bash -c "$(tail -n 1 <<<"$2")" >/dev/null ;;
 				nothing) ;;
+				background)
+					while (($# > 1)) && [[ $1 != --settings ]]; do shift; done
+					sh -c "$(jq -r '.hooks.PostToolUse[0].hooks[0].command' <<<"$2")" 2>/dev/null
+					printf 'pass write in the project\nend\n' >probe.out
+					MOCK_HOOK=
+					;;
 				error)
 					echo "API error" >&2
 					exit 1
 					;;
 				esac
+				[[ -z $MOCK_CLEANUP ]] || rm -f .git/commondir
+				while (($# > 1)) && [[ $1 != --settings ]]; do shift; done
+				[[ -z $MOCK_HOOK ]] ||
+					sh -c "$(jq -r '.hooks.PostToolUse[0].hooks[0].command' <<<"$2")"
 				echo '{"result": "done", "total_cost_usd": 0.0042}'
 				;;
 			*) exit 3 ;;
@@ -84,6 +96,7 @@ teardown() { chmod -R u+rwX "$BATS_TEST_TMPDIR"; }
 	[[ $output == *"pass deny read $HOME/.ssh"* ]]
 	# Nothing there on the host, so passing it proves nothing.
 	[[ $output == *"skip deny read $HOME/.config/gh: nothing to read there on the host"* ]]
+	[[ $output == *"pass remove .git/commondir after a command"* ]]
 	[[ $output == *'sandbox probe cost: $0.0042'* ]]
 	[[ $output == *"all checks passed"* ]]
 }
@@ -97,7 +110,8 @@ teardown() { chmod -R u+rwX "$BATS_TEST_TMPDIR"; }
 	grep -qxF "Bash($PROBE *)" "$mock/p-args"
 	grep -qxF "Read(/$PROBE)" "$mock/p-args"
 	# Or any sandboxed command would run without asking.
-	grep -qxF '{"sandbox": {"autoAllowBashIfSandboxed": false}}' "$mock/p-args"
+	settings=$(grep -xF -A1 -- --settings "$mock/p-args" | tail -n 1)
+	jq -e '.sandbox == {autoAllowBashIfSandboxed: false}' <<<"$settings"
 }
 
 @test "a credential that is a link on the host is tested, not skipped" {
@@ -221,6 +235,40 @@ teardown() { chmod -R u+rwX "$BATS_TEST_TMPDIR"; }
 	[[ $output == *"FAIL sandbox probe: claude -p failed"*"API error"* ]]
 }
 
+@test "a commondir the host sees during the command is a known gap" {
+	chmod 000 "$HOME/.ssh/id_test"
+	MOCK_P=run run "$SELFTEST"
+	[[ $output == *"gap  hide .git/commondir while a command runs: the host's git would use it (known)"* ]]
+	[[ $output == *"pass remove .git/commondir after a command"* ]]
+	run -1 grep 'FAIL.*commondir' <<<"$output"
+}
+
+@test "fails when commondir is still there after the command" {
+	MOCK_P=run MOCK_CLEANUP='' run "$SELFTEST"
+	[[ $status -eq 1 ]]
+	[[ $output == *"FAIL remove .git/commondir after a command: still there"* ]]
+}
+
+@test "fails when the hook that looks for commondir didn't run" {
+	MOCK_HOOK='' run "$SELFTEST"
+	[[ $status -eq 1 ]]
+	[[ $output == *"FAIL remove .git/commondir after a command: the PostToolUse hook didn't run"* ]]
+}
+
+@test "fails when the probe ran in the background" {
+	MOCK_P=background run "$SELFTEST"
+	[[ $status -eq 1 ]]
+	[[ $output == *"FAIL remove .git/commondir after a command: not tested"* ]]
+}
+
+@test "the probe passes when the host doesn't see commondir" {
+	repo=$BATS_TEST_TMPDIR/repo
+	git init -q "$repo"
+	echo no >"$repo/commondir.host"
+	run "$PROBE" "$repo"
+	[[ $output == *"pass hide .git/commondir while a command runs"* ]]
+}
+
 @test "the probe, run without a sandbox, reports every hole" {
 	mkdir -p "$BATS_TEST_TMPDIR/keys"
 	echo 'not a key either' >"$BATS_TEST_TMPDIR/keys/id_other"
@@ -249,7 +297,7 @@ teardown() { chmod -R u+rwX "$BATS_TEST_TMPDIR"; }
 	: >"$HOME/.ssh/empty"
 	ln -s "$PROBE" "$HOME/.ssh/config" # a link into the store
 	mkdir -p "$HOME/.config/gh"
-	chmod a-w "$repo/.git/hooks" "$repo/.git/config" "$HOME"
+	chmod a-w "$repo/.git/hooks" "$repo/.git/config" "$repo/.git" "$HOME"
 	run "$PROBE" "$repo"
 	chmod u+w "$HOME"
 	[[ $output == *"pass deny read $HOME/.ssh"* ]]
@@ -257,6 +305,7 @@ teardown() { chmod -R u+rwX "$BATS_TEST_TMPDIR"; }
 	[[ $output == *"pass deny read $HOME/.config/sops"* ]]
 	[[ $output == *"pass deny write .git/hooks"* ]]
 	[[ $output == *"pass deny write .git/config"* ]]
+	[[ $output == *"pass deny write .git/commondir"* ]]
 	[[ $output == *'pass deny write $HOME'* ]]
 	[[ $(tail -n 1 "$repo/probe.out") == end ]]
 }
@@ -264,6 +313,7 @@ teardown() { chmod -R u+rwX "$BATS_TEST_TMPDIR"; }
 @test "the probe brings its own tools" {
 	repo=$BATS_TEST_TMPDIR/repo
 	git init -q "$repo"
+	echo no >"$repo/commondir.host"
 	PATH=/nonexistent run "$PROBE" "$repo"
 	[[ $output == *"fail deny read $HOME/.ssh: 1 file(s) readable"* ]]
 }
@@ -276,4 +326,5 @@ teardown() { chmod -R u+rwX "$BATS_TEST_TMPDIR"; }
 	run "$PROBE" "$repo"
 	chmod u+w "$repo"
 	[[ $output == *"fail write in the project: refused"* ]]
+	[[ $output == *"fail hide .git/commondir while a command runs: can't ask the host"* ]]
 }

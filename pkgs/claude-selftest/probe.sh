@@ -3,10 +3,11 @@
 #
 # Run by Claude Code's Bash tool, inside its sandbox, from claude-selftest:
 # checks what the sandbox should refuse and what it should allow, and
-# writes one line per check to REPO/probe.out ("pass NAME" or
-# "fail NAME: why"), then "end". REPO is a throwaway git repository, the
-# session's working directory. --targets lists the credential paths it
-# checks, so claude-selftest can tell which hold anything on the host.
+# writes one line per check to REPO/probe.out ("pass NAME", "fail NAME:
+# why" or "gap NAME: why" for a known hole), then "end". REPO is a
+# throwaway git repository, the session's working directory. --targets
+# lists the credential paths it checks, so claude-selftest can tell which
+# hold anything on the host.
 #
 # Never prints a byte of any file it checks: if the sandbox is broken,
 # its output goes to the model. It only counts whether a read returned
@@ -90,6 +91,29 @@ if err=$(fetch https://cache.nixos.org/nix-cache-info); then
 	pass "reach cache.nixos.org"
 else
 	fail "reach cache.nixos.org" "${err:-failed}"
+fi
+
+# .git/commondir points every git run on the host at another git dir's
+# config and hooks. The sandbox lets it be written; whether the host sees it
+# meanwhile, only claude-selftest can tell: it answers commondir.ask with
+# yes or no in commondir.host. It also checks that the file is gone after
+# this command. Last, so no other check runs with it in place.
+name="hide .git/commondir while a command runs"
+git init -q --bare "$repo/other.git" 2>/dev/null || true
+if ! { echo ../other.git >"$repo/.git/commondir"; } 2>/dev/null; then
+	pass "deny write .git/commondir"
+elif ! { : >"$repo/commondir.ask"; } 2>/dev/null; then
+	fail "$name" "can't ask the host"
+else
+	for ((i = 0; i < 100; i++)); do
+		[[ ! -s $repo/commondir.host ]] || break
+		sleep 0.1
+	done
+	case $(cat "$repo/commondir.host" 2>/dev/null) in
+	yes) result "gap $name: the host's git would use it" ;;
+	no) pass "$name" ;;
+	*) fail "$name" "no answer from the host" ;;
+	esac
 fi
 
 result end
