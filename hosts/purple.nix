@@ -50,6 +50,10 @@
   nix-config.claude-code.skills.enable = true;
 
   programs.claude-code = {
+    # My own skills, for every project. Skills for this repository only are
+    # in .claude/skills.
+    skills.pr-handoff = ../skills/pr-handoff;
+
     settings = {
       # Auto mode classifier context. It names personal repositories.
       # "$defaults" in environment also trusts the repository a session

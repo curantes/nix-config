@@ -25,6 +25,8 @@ profiles/          bundles of programs, exported as homeModules
   desktop.nix        ghostty, zed, GNOME extensions, fonts, clipboard
   dev.nix            Claude Code, Docker Sandboxes
 programs/          one module per program
+skills/            my own Claude Code skills, for every project
+.claude/skills/    Claude Code skills for this repository
 templates/work/    starting point for a work machine's own flake
 templates/project/ starting point for a repository's dev shell and checks
 .github/           CI: `nix flake check` on PRs and pushes
@@ -310,6 +312,13 @@ can be read, and fails CI if it starts shipping any of that.
 To add a skill, add its path to the pack's `skills` list in
 `pkgs/claude-skills/default.nix` (a new pack also needs a flake input).
 Read it first: Claude follows what it says.
+
+My own skills are plain folders in this repository:
+
+| Skill | Where | Does |
+| --- | --- | --- |
+| `/pr-handoff` | `skills/`, installed by `hosts/purple.nix` for every project | Checks an open PR, watches CI, hands over the update and cleanup commands. Only starts when typed. |
+| `/review-bump` | `.claude/skills/`, this repository only | Reviews a Renovate PR for what CI can't see, and fixes the `cship` hashes. |
 
 After switching from the marketplace plugin, remove its leftovers once:
 
