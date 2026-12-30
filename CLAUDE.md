@@ -1,0 +1,34 @@
+# Commands
+
+- Full check: `nix flake check`, as a standalone command. It builds every
+  configuration, validates the Claude Code settings and runs the tests.
+- One package's tests: `nix build .#claude-git-guard.tests.bats` (same for
+  `claude-check-gate`, `claude-selftest`, `host-check`); for the skill
+  packs `nix build .#claude-skills.tests.validate`.
+- Format: `nixfmt FILE`. A hook does this after Edit and Write, not after
+  changes made with Bash.
+- `git add` new files before building: flakes only see tracked files.
+- `nix fmt`, `nix eval` and `nh home switch` fail in Claude Code's
+  sandbox. The user runs the switch with `!`.
+
+# Conventions
+
+- This repository is public. Nothing about an employer goes in, and no
+  names of private repositories, commit messages and PR texts included.
+- `profiles/` and `programs/` are also imported by a work machine's own
+  flake. Anything personal goes in `hosts/purple.nix`, as an opt-in.
+- Set a home-manager option only when it changes behaviour the user wants.
+  Don't restate defaults.
+- Hooks run outside the sandbox: they must never run code from the
+  repository Claude works in. A change to one needs a bats test.
+
+# Gotchas
+
+- Claude Code settings are merged into a writable
+  `~/.claude/settings.json`. A declared list replaces the live one, but a
+  key dropped here stays set there: to turn a setting off, set it to its
+  off value.
+- `claude-check-gate` and `claude-skills` are also installed by the
+  claude-nix kit in curantes/sbx-config, so a change to their interface
+  can break it.
+- `catppuccin.autoEnable` looks redundant, but upstream warns without it.

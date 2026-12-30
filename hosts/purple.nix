@@ -74,6 +74,13 @@
 
       # Git
 
+      - Once the project's check has passed and any review findings are fixed,
+        commit without asking: your own changes only, staged by name, on a
+        branch off main (create one if needed), never on main itself.
+      - Then write the PR body to a file in the scratchpad and give the user
+        the `!` commands to paste, in order: `git resign origin/main`,
+        `git push -u origin BRANCH`, `gh pr create` with `--title` and
+        `--body-file`. Merging is the user's step.
       - Commit messages follow Conventional Commits 1.0.0 and https://cbea.ms/git-commit/:
         `type(scope)!: imperative summary` (lowercase, no period, ~50 chars, max 72),
         blank line, body wrapped at 72 explaining what and why, then trailers.
