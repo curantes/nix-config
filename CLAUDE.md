@@ -3,7 +3,7 @@
 - Full check: `nix flake check`, as a standalone command. It builds every
   configuration, validates the Claude Code settings and runs the tests.
 - One package's tests: `nix build .#claude-git-guard.tests.bats` (same for
-  `claude-check-gate`, `claude-selftest`, `host-check`); for the skill
+  `claude-check-gate`, `claude-selftest`, `host-check`, `sbx-nightly`); for the skill
   packs `nix build .#claude-skills.tests.validate`.
 - Format: `nixfmt FILE`. A hook does this after Edit and Write, not after
   changes made with Bash.

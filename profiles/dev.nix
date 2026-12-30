@@ -4,5 +4,6 @@ _: {
     ../programs/claude-code.nix
     ../programs/claude-skills.nix
     ../programs/sbx.nix
+    ../programs/sbx-nightly.nix
   ];
 }

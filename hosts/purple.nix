@@ -49,6 +49,12 @@
   # built from pinned flake inputs as skills-only plugins.
   nix-config.claude-code.skills.enable = true;
 
+  # Try this repository's next flake.lock update every night, in sbx.
+  nix-config.sbx-nightly = {
+    enable = true;
+    repository = "https://github.com/curantes/nix-config";
+  };
+
   programs.claude-code = {
     # My own skills, for every project. Skills for this repository only are
     # in .claude/skills.
