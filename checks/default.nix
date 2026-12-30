@@ -37,6 +37,7 @@ lib.concatMapAttrs (name: home: {
   claude-skills-validate = pkgs.claude-skills.tests.validate;
   claude-selftest = pkgs.claude-selftest.tests.bats;
   host-check = pkgs.host-check.tests.bats;
+  sbx-nightly = pkgs.sbx-nightly.tests.bats;
   # Claude Code's format hook only sees its Edit and Write tools, so files
   # changed with sed or by hand get here unformatted.
   nixfmt =

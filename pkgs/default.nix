@@ -13,4 +13,5 @@
   claude-skills = callPackage ./claude-skills { sources = claudeSkillSources; };
   claude-selftest = callPackage ./claude-selftest { };
   host-check = callPackage ./host-check { };
+  sbx-nightly = callPackage ./sbx-nightly { };
 }

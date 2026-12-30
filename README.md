@@ -365,6 +365,39 @@ the model may read the probe and decline, and sandboxed commands aren't
 auto-allowed for that session. Paths with nothing to read on the host are reported as
 skipped. Run the tests with `nix build .#claude-selftest.tests.bats`.
 
+## Nightly update check
+
+On purple, a systemd user timer (`programs/sbx-nightly.nix`) tries the next
+`flake.lock` update at 03:00, or at the next login if the machine was off, so
+a breaking update is known before Renovate's weekly PR. In a Docker sandbox
+of its own, `nightly-nix-config`, it clones this repository from GitHub, runs
+`nix flake update` and then `nix flake check`. Only if that fails, and `main`
+passes, does Claude try to fix it there.
+
+Nothing is pushed. Each night leaves a report in `~/.local/state/sbx-nightly`,
+and a fix comes as a Git bundle, with the commands to fetch it in the report.
+Read the fix before you build it: it comes from an agent without permission
+prompts. You get a notification when an update breaks something or the job
+itself fails, not when all is well.
+
+The sandbox can't see this machine's files and has no GitHub credentials.
+Claude's token stays in the GNOME keyring: the sandbox has a placeholder,
+which the sbx proxy replaces in requests to `api.anthropic.com` only. Set it
+up once, in a terminal of your own, and again when the token expires after a
+year:
+
+```bash
+claude setup-token
+nix shell nixpkgs#libsecret -c secret-tool store --label="sbx-nightly Claude token" service sbx-nightly
+sbx-nightly --test-login                  # creates the sandbox, prints "ok"
+systemctl --user start sbx-nightly        # a full run now
+```
+
+On battery power the night is skipped. The sandbox is replaced weekly, after
+Claude worked in it and when `sbx-config`'s kits change. The first run after
+that downloads the whole configuration again, several GB. Tests:
+`nix build .#sbx-nightly.tests.bats`.
+
 ## Signing
 
 Commits and tags are signed with an SSH key (`programs/git.nix`) once a
