@@ -34,6 +34,7 @@ renovate.json      cship updates; the rest is in the shared preset
 pkgs/              local packages not in nixpkgs (`nix build .#cship`),
                    listed in default.nix
 checks/            what `nix flake check` runs, listed in default.nix
+docs/SECURITY.md   threat model for Claude Code, and how to report a problem
 secrets/           sops-encrypted secrets (purple only)
 ```
 

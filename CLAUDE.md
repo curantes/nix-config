@@ -21,6 +21,8 @@
   flake. Anything personal goes in `hosts/purple.nix`, as an opt-in.
 - Set a home-manager option only when it changes behaviour the user wants.
   Don't restate defaults.
+- Read `docs/SECURITY.md` before changing hooks, permissions, the sandbox or
+  plugins: it has the threat model and what was already decided against.
 - Hooks run outside the sandbox: they must never run code from the
   repository Claude works in. A change to one needs a bats test.
 
