@@ -37,6 +37,19 @@ lib.concatMapAttrs (name: home: {
   claude-skills-validate = pkgs.claude-skills.tests.validate;
   claude-selftest = pkgs.claude-selftest.tests.bats;
   host-check = pkgs.host-check.tests.bats;
+  # Claude Code's format hook only sees its Edit and Write tools, so files
+  # changed with sed or by hand get here unformatted.
+  nixfmt =
+    let
+      nixFiles = lib.fileset.toSource {
+        root = ../.;
+        fileset = lib.fileset.fileFilter (file: file.hasExt "nix") ../.;
+      };
+    in
+    pkgs.runCommand "nixfmt-check" { nativeBuildInputs = [ pkgs.nixfmt ]; } ''
+      find ${nixFiles} -name '*.nix' -exec nixfmt --check {} +
+      touch $out
+    '';
   # Doesn't check that the presets in `extends` exist: no network.
   renovate-config = pkgs.runCommand "renovate-config" { nativeBuildInputs = [ pkgs.renovate ]; } ''
     HOME=$TMPDIR renovate-config-validator --strict --no-global ${../renovate.json}
