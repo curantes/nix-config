@@ -1,7 +1,7 @@
-# Claude Code skill packs (pkgs/claude-skills): Markdown-only plugins built
+# Claude Code skill packs (pkgs/claude-skills): skills-only plugins built
 # from pinned flake inputs, so an update arrives as a reviewable flake.lock
-# diff and can't bring hooks or MCP servers along. Off by default; hosts
-# opt in.
+# diff and can't bring hooks or MCP servers along. Scripts a skill ships run
+# through Bash, in the sandbox. Off by default; hosts opt in.
 {
   config,
   lib,
@@ -19,7 +19,8 @@ in
 {
   options.nix-config.claude-code.skills.enable = lib.mkEnableOption ''
     the Claude Code skill packs from pkgs/claude-skills (selected
-    mattpocock-skills), installed as personal plugins'';
+    mattpocock-skills and Cloudflare's security-audit), installed as
+    personal plugins'';
 
   # Each pack is one symlink to its directory in the store, so Claude Code
   # finds its skills inside the folder the plugin resolves to. Not
@@ -48,6 +49,12 @@ in
         message = "programs.claude-code.skills or .plugins use a name of a pkgs/claude-skills pack (${lib.concatStringsSep ", " claudeSkills.plugins}).";
       }
     ];
+
+    # For the security-audit scripts; they use no npm packages. Low priority,
+    # so a home that installs its own Node keeps it. Node's fetch only uses
+    # the sandbox's proxy, its one way to the network, when told to.
+    home.packages = [ (lib.lowPrio pkgs.nodejs-slim) ];
+    programs.claude-code.settings.env.NODE_USE_ENV_PROXY = "1";
 
     home.file = lib.listToAttrs (
       map (
