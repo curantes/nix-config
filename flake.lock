@@ -86,11 +86,11 @@
     "sbx-config": {
       "flake": false,
       "locked": {
-        "lastModified": 1798455834,
-        "narHash": "sha256-BOeO4bGzbpwFAqSY2E4xGQeo4CU67n8cqtFyhYDuEH8=",
+        "lastModified": 1798663986,
+        "narHash": "sha256-QN1r7mXQ4wjxGUnVzR29ftG858ctoWzb4Qad2AQ06e8=",
         "owner": "curantes",
         "repo": "sbx-config",
-        "rev": "7bfbee0c71eb3b935669c899f7edf7e8a3b0dbbb",
+        "rev": "9fc976ad7d64e80f936bf04d1a1803378292a303",
         "type": "github"
       },
       "original": {
