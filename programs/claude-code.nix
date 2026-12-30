@@ -263,7 +263,13 @@ in
         PostToolUseFailure = [ checkGateHook ];
         PreToolUse = [
           (removeAttrs checkGateHook [ "matcher" ])
-          (gitGuardHook // { matcher = "Bash"; })
+          # Fail closed: without onFailure, git push would run unchecked
+          # when the guard crashes or times out. The gate above only
+          # records state, so its failures don't block.
+          {
+            matcher = "Bash";
+            hooks = map (hook: hook // { onFailure = "block"; }) gitGuardHook.hooks;
+          }
         ];
         SessionStart = [
           (removeAttrs checkGateHook [ "matcher" ])

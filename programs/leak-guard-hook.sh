@@ -24,7 +24,7 @@ guard() {
 	case $hook in pre-commit | commit-msg | pre-push) ;; *) return 0 ;; esac
 	if [[ ! -r $denylist ]]; then
 		echo "leak-guard: $denylist is missing." >&2
-		echo "Create it, or run 'git config leakguard.enabled false' in this repo." >&2
+		echo "Create it. Only the user may decide to turn leak-guard off for this repo (git config leakguard.enabled false)." >&2
 		return 1
 	fi
 	local args=(--redact --no-banner --log-level warn --config "$denylist")
@@ -63,7 +63,7 @@ guard() {
 }
 
 if ! guard "$@"; then
-	echo "leak-guard: $hook blocked. Fix the finding (or bypass with --no-verify if it is a false positive)." >&2
+	echo "leak-guard: $hook blocked. Fix the finding. If it is a false positive, only the user may decide to bypass it (--no-verify)." >&2
 	exit 1
 fi
 

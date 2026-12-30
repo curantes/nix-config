@@ -17,7 +17,8 @@
 #   commondir file (a commondir file would point git at another config and
 #   hooks);
 # - every option is on a short allowlist (no --upload-pack, --receive-pack,
-#   --exec, --repo, abbreviations of them, or combined short flags);
+#   --exec, --repo, abbreviations of them, or combined short flags), and
+#   push may not skip the pre-push hook (--no-verify): leak-guard runs there;
 # - the repository argument, if any, is a remote configured in the project
 #   (not a path or URL), and the other arguments look like refspecs;
 # - the remotes it may use point at network URLs, not local paths (git
@@ -131,11 +132,13 @@ common_ok='-q|--quiet|-v|--verbose|--dry-run'
 case $sub in
 fetch) ok="$common_ok|--all|-p|--prune|-P|--prune-tags|-t|--tags|--no-tags|-f|--force|--atomic|--unshallow|--refetch|--no-write-fetch-head|--no-recurse-submodules|--depth=[0-9]+|--deepen=[0-9]+|--filter=(blob:none|tree:0|blob:limit=[0-9]+[kmg]?)" ;;
 pull) ok="$common_ok|-r|--rebase|--rebase=(true|false|merges)|--no-rebase|--ff|--no-ff|--ff-only|--autostash|--no-autostash|--no-edit|--squash|--no-commit|--stat|--no-stat|-n|-p|--prune|-t|--tags|--no-tags|--unshallow|--no-recurse-submodules|--depth=[0-9]+" ;;
-push) ok="$common_ok|-n|-u|--set-upstream|-f|--force|--force-with-lease|--force-with-lease=[A-Za-z0-9._/@^:-]+|--force-if-includes|--tags|--follow-tags|-d|--delete|--atomic|--porcelain|--no-verify|--no-recurse-submodules|--push-option=[A-Za-z0-9._=:/-]+" ;;
+push) ok="$common_ok|-n|-u|--set-upstream|-f|--force|--force-with-lease|--force-with-lease=[A-Za-z0-9._/@^:-]+|--force-if-includes|--tags|--follow-tags|-d|--delete|--atomic|--porcelain|--no-recurse-submodules|--push-option=[A-Za-z0-9._=:/-]+" ;;
 esac
 remote="" no_recurse=false
 for word in "${words[@]:2}"; do
 	if [[ $word == -* ]]; then
+		[[ $word != --no-verify ]] ||
+			deny "--no-verify skips the hooks that check for leaks and unsigned commits. Run git $sub without it; if a hook blocks it, fix what it reports or show it to the user, who decides whether to bypass it."
 		[[ $word =~ ^($ok)$ ]] || deny "\`$word\` isn't allowed in git $sub here (allowed: ${ok//|/ }). Options that take a separate value need the --opt=value form."
 		[[ $word != --no-recurse-submodules ]] || no_recurse=true
 	elif [[ -z $remote ]]; then
