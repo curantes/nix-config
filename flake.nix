@@ -27,6 +27,10 @@
       url = "github:mattpocock/skills";
       flake = false;
     };
+    security-audit-skill = {
+      url = "github:cloudflare/security-audit-skill";
+      flake = false;
+    };
   };
 
   outputs =
@@ -38,13 +42,14 @@
       sops-nix,
       sbx-config,
       mattpocock-skills,
+      security-audit-skill,
       ...
     }:
     let
       inherit (nixpkgs) lib;
 
       # Skill packs for pkgs/claude-skills.
-      claudeSkillSources = { inherit mattpocock-skills; };
+      claudeSkillSources = { inherit mattpocock-skills security-audit-skill; };
 
       localPackages =
         pkgs:

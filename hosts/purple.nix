@@ -45,8 +45,8 @@
   programs.atuin.settings.auto_sync = true;
   sops.secrets.atuin_key.path = "${config.xdg.dataHome}/atuin/key";
 
-  # Skill packs (selected mattpocock-skills), built from pinned flake inputs
-  # as Markdown-only plugins.
+  # Skill packs (selected mattpocock-skills, Cloudflare's security-audit),
+  # built from pinned flake inputs as skills-only plugins.
   nix-config.claude-code.skills.enable = true;
 
   programs.claude-code = {

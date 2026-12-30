@@ -300,14 +300,22 @@ host sets `nix-config.claude-code.skills.enable` (purple does).
 | Pack | Skills | Invoked as |
 | --- | --- | --- |
 | [mattpocock/skills](https://github.com/mattpocock/skills) | `grill-me`, `grilling`, `pr` | `/mattpocock-skills:grill-me` |
+| [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill) | `security-audit` | `/cloudflare-skills:security-audit` |
 
 Plugins on the host can run hooks, MCP and LSP servers outside the
 sandbox. So the manifests are generated from an allowlist of metadata
 keys, and the build fails (`validate.sh`) if a pack contains anything but
-Markdown skills and their files: hook or MCP files, symlinks, skills with
+skills and their files: hook or MCP files, symlinks, skills with
 `hooks`/`allowed-tools` frontmatter (parsed as YAML), or shell commands
 that run on load (`` !`command` `` or a ```` ```! ```` block). A pack update arrives in the weekly `flake.lock` PR, where the diff
 can be read, and fails CI if it starts shipping any of that.
+
+`security-audit` also ships Node scripts. Claude runs them through Bash, so
+in the sandbox, and the module installs `node` for them. Its dependency check
+sends package names and versions to api.osv.dev and package registries. The
+skill asks before that; the sandbox only asks for hosts that aren't in
+`sandbox.network.allowedDomains`, and npm, PyPI and crates.io are. A full
+audit starts many agents: it shows an estimate and asks first.
 
 To add a skill, add its path to the pack's `skills` list in
 `pkgs/claude-skills/default.nix` (a new pack also needs a flake input).

@@ -1,4 +1,4 @@
-# Claude Code skill packs, rebuilt as Markdown-only plugins: one directory
+# Claude Code skill packs, rebuilt as skills-only plugins: one directory
 # per pack under $out, for programs.claude-code.plugins (programs/
 # claude-skills.nix) and for sbx-config's claude-nix kit.
 #
@@ -51,6 +51,20 @@ let
         "./skills/productivity/grilling"
         "./skills/engineering/pr"
       ];
+    };
+
+    # Security audits of a whole codebase, or of one change. Its scripts need
+    # node, which programs/claude-skills.nix installs. Upstream ships no
+    # plugin manifest, so the metadata is written here.
+    cloudflare-skills = {
+      src = sources.security-audit-skill;
+      metadata = {
+        description = "Cloudflare's security audit skill";
+        author.name = "Cloudflare";
+        homepage = "https://github.com/cloudflare/security-audit-skill";
+        license = "MIT";
+      };
+      skills = [ "./skills/security-audit" ];
     };
   };
 
@@ -111,7 +125,7 @@ runCommand "claude-skills"
             touch $out
           '';
     };
-    meta.description = "Selected Claude Code skill packs as Markdown-only plugins";
+    meta.description = "Selected Claude Code skill packs as skills-only plugins";
   }
   ''
     ${lib.concatStrings (lib.mapAttrsToList buildPack packs)}

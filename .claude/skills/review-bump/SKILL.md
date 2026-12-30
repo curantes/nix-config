@@ -36,6 +36,7 @@ gone because upstream rewrote its history. A failed request or an empty
 | Input | What to read |
 | --- | --- |
 | `mattpocock-skills` | The skills listed in `pkgs/claude-skills/default.nix`, in full: Claude follows them. Look for new commands, hosts, or steps that publish or delete. Ignore the rest. |
+| `security-audit-skill` | `skills/security-audit` only. In every script (`.cjs`, `.py`, `.sh` or any new type) except the tests: new hosts, programs started, or files read outside the target, `delegate/run-agents.cjs` and `deps/scan-deps.cjs` above all. In the Markdown: weaker rules on running target code, asking the user, or sending data out. |
 | `sbx-config` | `bin/sbx-claude`, the only file used here. It runs on the host. |
 | `sops-nix` | The home-manager module and what runs at activation: it handles the decryption key. |
 | `catppuccin` | Skim for anything but colours and themes. |
