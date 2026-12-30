@@ -25,11 +25,4 @@
       ];
     };
   };
-
-  # nh runs `nix`, which the user manager of a non-NixOS machine doesn't
-  # have on PATH: without this every run fails. home-manager's module sets
-  # it for launchd only. Tested by checks/nh-clean.nix.
-  systemd.user.services.nh-clean.Service.Environment = [
-    "PATH=${lib.makeBinPath [ config.nix.package ]}"
-  ];
 }
