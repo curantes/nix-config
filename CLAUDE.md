@@ -31,4 +31,7 @@
 - `claude-check-gate` and `claude-skills` are also installed by the
   claude-nix kit in curantes/sbx-config, so a change to their interface
   can break it.
+- The sandbox can't write `.claude/skills`: edit those files with Edit or
+  Write, and let the user run git commands that would change them (switching
+  to a branch where they differ, say).
 - `catppuccin.autoEnable` looks redundant, but upstream warns without it.
