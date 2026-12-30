@@ -5,6 +5,8 @@
 - One package's tests: `nix build .#claude-git-guard.tests.bats` (same for
   `claude-check-gate`, `claude-selftest`, `host-check`, `sbx-nightly`); for the skill
   packs `nix build .#claude-skills.tests.validate`.
+- What a switch would change: the `verify` skill. Use it before handing over
+  `! nh home switch`.
 - Format: `nixfmt FILE`. A hook does this after Edit and Write, not after
   changes made with Bash.
 - `git add` new files before building: flakes only see tracked files.

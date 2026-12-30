@@ -329,6 +329,7 @@ My own skills are plain folders in this repository:
 | --- | --- | --- |
 | `/pr-handoff` | `skills/`, installed by `hosts/purple.nix` for every project | Checks an open PR, watches CI, hands over the update and cleanup commands. Only starts when typed. |
 | `/review-bump` | `.claude/skills/`, this repository only | Reviews a Renovate PR for what CI can't see, and fixes the `cship` hashes. |
+| `/verify` | `.claude/skills/`, this repository only | Previews what a switch would change on the machine, merged settings included, and says what to check after it. |
 
 After switching from the marketplace plugin, remove its leftovers once:
 
