@@ -269,13 +269,15 @@ commands unless:
   `commondir` file, no old-style remotes (`.git/remotes`,
   `.git/branches`), no `extensions.worktreeConfig` and no config
   includes (config files the sandbox might write);
-- every option is on a short allowlist, the repository argument is a
-  configured remote, and the remotes the command may use point at
-  network URLs, not local paths (whose hooks git would run);
+- every option is on a short allowlist (`--no-verify` isn't: it would
+  skip leak-guard), the repository argument is a configured remote, and
+  the remotes the command may use point at network URLs, not local paths
+  (whose hooks git would run);
 - `fetch` and `pull` pass `--no-recurse-submodules`.
 
-Claude gets the reason and can fix the command, or asks you to run it
-with `!`. The guard ignores quoting, so a command whose text merely
+If the guard itself fails or times out, Claude Code blocks the command
+(`onFailure`). Claude gets the reason and can fix the command, or asks
+you to run it with `!`. The guard ignores quoting, so a command whose text merely
 mentions `git push` (a commit message) is denied too: use
 `git commit -F FILE` for those. Run the tests with `nix build .#claude-git-guard.tests.bats`.
 

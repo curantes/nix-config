@@ -52,10 +52,17 @@
   programs.claude-code = {
     settings = {
       # Auto mode classifier context. It names personal repositories.
+      # "$defaults" in environment also trusts the repository a session
+      # starts in, listed or not: run outsiders' code in sbx instead.
       # Switching replaces the live lists with this file; after Claude Code
       # changes them, re-export:
       #   jq .autoMode ~/.claude/settings.json > hosts/purple-auto-mode.json
       autoMode = lib.importJSON ./purple-auto-mode.json;
+
+      # No Gmail, Calendar or Drive in Claude Code: unused here, and mail or
+      # documents others wrote could carry instructions into a session that
+      # can send mail. They stay available in the Claude apps.
+      disableClaudeAiConnectors = true;
 
       # Replaced by the Nix-built pack below. Settings are merged into the
       # live settings.json, so dropping the key wouldn't disable it.

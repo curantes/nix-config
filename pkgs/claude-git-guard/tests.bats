@@ -131,6 +131,13 @@ session_start() {
 	[[ $(reason) == *'--opt=value'* || $(reason) == *'configured'* ]]
 }
 
+@test "push can't skip the pre-push hook" {
+	denied 'git push --no-verify'
+	[[ $(reason) == *'skips the hooks'* ]]
+	denied 'git push origin main --no-verify'
+	denied 'git push --no-verif origin main'
+}
+
 @test "only configured remotes, not paths or URLs" {
 	denied 'git fetch --no-recurse-submodules /tmp/evil'
 	denied 'git fetch --no-recurse-submodules ../evil'
