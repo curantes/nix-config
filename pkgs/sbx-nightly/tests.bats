@@ -24,6 +24,8 @@ setup() {
 	git -C "$SBX_NIGHTLY_REPOSITORY" add flake.lock
 	git -C "$SBX_NIGHTLY_REPOSITORY" commit -qm init
 
+	# When these tests run in a real sandbox, as part of the nightly check, its
+	# BASH_ENV file exists and would put the real nix before the fake one.
 	mock sbx 'shift # --no-input
 		if [[ $1 != exec ]]; then echo "sbx $*" >>"$MOCK/calls"; fi
 		case $1 in
@@ -36,7 +38,7 @@ setup() {
 			echo "step $step" >>"$MOCK/calls"
 			if [[ $step == settle ]]; then touch "$MOCK/settled"; fi
 			if [[ $step == check && -e $MOCK/settled && -e $MOCK/recheck-hangs ]]; then exit 124; fi
-			HOME=$MOCK/vm exec "$@" ;;
+			HOME=$MOCK/vm exec "${@/#BASH_ENV=*/BASH_ENV=}" ;;
 		esac'
 	# The check fails on a tree with the new lock and no fix.
 	mock nix 'case "$1 $2" in
