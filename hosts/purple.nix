@@ -12,6 +12,13 @@
   # Every SSH connection must use a post-quantum key exchange.
   nix-config.ssh.requirePostQuantum = true;
 
+  # The only key offered to github.com, whatever else the agent holds. ssh
+  # doesn't look for this file name by itself.
+  programs.ssh.settings."github.com" = {
+    IdentityFile = "${config.home.homeDirectory}/.ssh/id_ecdsa_p384";
+    IdentitiesOnly = true;
+  };
+
   programs.git = {
     settings = {
       user.email = "matthias.eliasson@gmail.com";
@@ -21,11 +28,13 @@
       url."git@github.com:curantes/".insteadOf = "https://github.com/curantes/";
     };
     signing = {
-      key = "${config.home.homeDirectory}/.ssh/id_ed25519.pub";
+      key = "${config.home.homeDirectory}/.ssh/id_ecdsa_p384.pub";
       # Keys git trusts when verifying signatures (%G?, log
-      # --show-signature): the signing keys registered on GitHub.
+      # --show-signature): the signing keys registered on GitHub. The
+      # Ed25519 key is retired: valid-before limits it to older commits.
       allowedSigners = ''
-        matthias.eliasson@gmail.com namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIM72v48pAXOdirFM3z5CLrSQF4otzF1UU0uVbLjFABl purple
+        matthias.eliasson@gmail.com namespaces="git",valid-before="20270108" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIM72v48pAXOdirFM3z5CLrSQF4otzF1UU0uVbLjFABl purple
+        matthias.eliasson@gmail.com namespaces="git" ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBPFEYBmhgnfXmWi8FswcehPKDHkKnOXH34OOluW6zwt1Rmt8ugUhTFpaiGFrH7T27s0rZM27JVgJxGmKswCf9dT52ZzVKPluPO01TGJ4SopHNw0x/PPKpj+PkkRukFMdUw== purple
       '';
     };
   };

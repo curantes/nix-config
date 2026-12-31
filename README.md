@@ -155,7 +155,7 @@ until a host sets a key. Hosts opt in.
    `git config leakguard.enabled false` in it.
 
 9. Create the SSH key the host's `programs.git.signing.key` points to
-   (purple: Ed25519 with a passphrase; work: a FIDO key), and add it to
+   (purple: ECDSA P-384 with a passphrase; work: a FIDO key), and add it to
    GitHub twice: as an authentication key and as a signing key. Add a
    new machine's signing key to purple's `allowedSigners` too, or purple
    reports its commits as unsigned. See [Signing](#signing).
@@ -408,7 +408,7 @@ that downloads the whole configuration again, several GB. Tests:
 
 Commits and tags are signed with an SSH key (`programs/git.nix`) once a
 host sets `programs.git.signing.key`: purple uses
-`~/.ssh/id_ed25519.pub` (passphrase, in the agent), a work machine its
+`~/.ssh/id_ecdsa_p384.pub` (passphrase, in the agent), a work machine its
 FIDO key.
 
 Claude Code commits unsigned: `programs/claude-code.nix` sets
@@ -424,7 +424,8 @@ git resign origin/main   # rebase --force-rebase --gpg-sign
 pre-push hook refuse commits to guarded remotes that git can't verify.
 It needs `programs.git.signing.allowedSigners`, or git reports every
 SSH-signed commit as unsigned. Add a new signing key there too, in the
-same change that registers it on GitHub.
+same change that registers it on GitHub, and give a key it replaces a
+`valid-before` date instead of removing it, so its old commits still verify.
 
 On `main` every commit is a squash merge that GitHub signs, and the
 ruleset requires signatures there. GitHub's rebase merge can't be used:
@@ -447,8 +448,11 @@ post-quantum key exchange or encryption:
   X25519MLKEM768 first; whether a server takes it is up to the server.
 
 Signatures (SSH signing and auth keys, TLS certificates) are still
-classical; they only need replacing before a quantum computer exists,
-and OpenSSH has no post-quantum signature keys yet. To check a server:
+classical. purple's SSH key is ECDSA P-384 as an interim step: NIST
+[deprecates](https://csrc.nist.gov/projects/crypto-transitions) Ed25519
+and P-256 and disallows them after 2027, but accepts P-384 through 2028.
+OpenSSH 10.7 has post-quantum signature keys (`ssh-mldsa87-p384`); switch
+once the installed OpenSSH and GitHub both support them. To check a server:
 
 ```bash
 ssh -v -T git@github.com 2>&1 | grep 'kex: algorithm'
