@@ -72,31 +72,12 @@
     repository = "https://github.com/curantes/nix-config";
   };
 
-  programs.claude-code = {
-    # My own skills, for every project. Skills for this repository only are
-    # in .claude/skills.
+  # For every agent and every project.
+  nix-config.agents = {
+    # My own skills. Skills for this repository only are in .claude/skills.
     skills.pr-handoff = ../skills/pr-handoff;
 
-    settings = {
-      # Auto mode classifier context. It names personal repositories.
-      # "$defaults" in environment also trusts the repository a session
-      # starts in, listed or not: run outsiders' code in sbx instead.
-      # Switching replaces the live lists with this file; after Claude Code
-      # changes them, re-export:
-      #   jq .autoMode ~/.claude/settings.json > hosts/purple-auto-mode.json
-      autoMode = lib.importJSON ./purple-auto-mode.json;
-
-      # No Gmail, Calendar or Drive in Claude Code: unused here, and mail or
-      # documents others wrote could carry instructions into a session that
-      # can send mail. They stay available in the Claude apps.
-      disableClaudeAiConnectors = true;
-
-      # Replaced by the Nix-built pack below. Settings are merged into the
-      # live settings.json, so dropping the key wouldn't disable it.
-      enabledPlugins."mattpocock-skills@mattpocock" = false;
-    };
-
-    context = lib.mkAfter ''
+    instructions = lib.mkAfter ''
       - Secrets are managed with sops-nix; never print or decrypt them.
 
       # Git
@@ -123,5 +104,26 @@
         alerts on (Renovate reads them) and Dependabot security/version
         updates off; never add a `.github/dependabot.yml`.
     '';
+  };
+
+  programs.claude-code = {
+    settings = {
+      # Auto mode classifier context. It names personal repositories.
+      # "$defaults" in environment also trusts the repository a session
+      # starts in, listed or not: run outsiders' code in sbx instead.
+      # Switching replaces the live lists with this file; after Claude Code
+      # changes them, re-export:
+      #   jq .autoMode ~/.claude/settings.json > hosts/purple-auto-mode.json
+      autoMode = lib.importJSON ./purple-auto-mode.json;
+
+      # No Gmail, Calendar or Drive in Claude Code: unused here, and mail or
+      # documents others wrote could carry instructions into a session that
+      # can send mail. They stay available in the Claude apps.
+      disableClaudeAiConnectors = true;
+
+      # Replaced by the Nix-built pack below. Settings are merged into the
+      # live settings.json, so dropping the key wouldn't disable it.
+      enabledPlugins."mattpocock-skills@mattpocock" = false;
+    };
   };
 }

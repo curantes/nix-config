@@ -1,6 +1,6 @@
 # What belongs to this machine only. Everything else comes from
 # nix-config's homeModules (flake.nix); override its options here.
-{ config, ... }:
+{ config, lib, ... }:
 {
   # Release this machine was first installed with; set it once to the
   # current home-manager release and don't bump it afterwards.
@@ -31,6 +31,11 @@
 
   # SSH hosts of this machine only.
   # programs.ssh.settings."git.example.com".User = "git";
+
+  # Instructions for coding agents that only hold on this machine.
+  # nix-config.agents.instructions = lib.mkAfter ''
+  #   - Say what they should know here.
+  # '';
 
   # Hosts Claude Code's sandboxed commands may reach, e.g. an internal
   # package mirror. Lists set here are appended to nix-config's instead

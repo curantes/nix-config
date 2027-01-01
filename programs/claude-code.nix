@@ -5,6 +5,9 @@
   ...
 }:
 let
+  claude = config.programs.claude-code;
+  inherit (config.nix-config) agents;
+
   # Built here rather than taken from the flake overlay, so the module works
   # in flakes that import it without applying the overlay.
   cship = pkgs.callPackage ../pkgs/cship.nix { };
@@ -123,7 +126,7 @@ let
 in
 {
   programs.claude-code = {
-    enable = true;
+    inherit (config.nix-config.claude-code) enable;
 
     # Keep the native installer (~/.local/bin/claude): it auto-updates,
     # while the nixpkgs build lags behind upstream releases.
@@ -286,53 +289,39 @@ in
       extensionToLanguage.".nix" = "nix";
     };
 
-    # Global ~/.claude/CLAUDE.md: keep it short, it is loaded into every
-    # session. Hosts append their own conventions with lib.mkAfter.
-    context = ''
-      # Environment
+    # Only when there are any: a host may set this option to a directory.
+    skills = lib.mkIf (agents.skills != { }) agents.skills;
 
-      - Ubuntu with Nix + home-manager (flake at ${config.programs.nh.homeFlake}).
-      - Dotfiles under ~/.config are mostly read-only symlinks into /nix/store:
-        change the module that declares them (in that flake, or in the
-        nix-config modules it imports) instead of editing them, then ask
-        the user to run `! nh home switch` (it fails in the sandbox).
-      - Prefer `rg`, `fd` and `ast-grep` for searching.
-      - A project's tools come from its flake's dev shell, loaded by
-        nix-direnv. If the project needs one that's missing there, add it to
-        the dev shell; if the project has no flake, suggest adding one.
-        Changes load on the host when the user runs `nix-direnv-reload` and
-        restarts Claude Code from that shell.
-      - Until then, and for one-off tools, a missing tool is no blocker: run
-        `nix build --no-link --print-out-paths nixpkgs#<tool>` as a
-        standalone command (with `--inputs-from .` for the version the
-        project's flake pins), then the binary from the printed store path.
-        It runs outside the sandbox: only nixpkgs, never `--impure`. `nix
-        run`, `nix shell` and `nix develop` fail in the sandbox, which
-        blocks the nix-daemon socket.
-      - Read-only `gh` commands (`gh run list/view`, `gh pr view/checks`, ...)
-        run outside the sandbox with the user's login, but only as a
-        standalone command: no pipes, `;`, `&&` or `cd`. Filter with
-        `--json`/`--jq`. If gh says to log in, rerun it standalone; don't
-        fall back to the public API. `gh api` and writes stay sandboxed:
-        hand those to the user as `!` commands.
-      - Commits you make are unsigned on purpose; don't try to sign them.
-      - Before you finish a change, run the project's check from the repo
-        root as a standalone command: `git config claude.checkCommand` if
-        set, else `just check` if the justfile has that recipe and it takes
-        no arguments, else `nix flake check`. A Stop hook blocks finishing
-        until it has run on the final working tree (Markdown/docs-only
-        changes excepted).
-      - Before saying a change to more than one file is done, run the
-        built-in `/code-review` at `medium` on your own diff and fix what
-        it confirms (docs-only and one-line changes excepted).
-      - A new flake dev shell starts from the template
-        `github:curantes/nix-config#project`: `flake.nix` with lint checks,
-        and an `.envrc` with only `use flake` (programs.direnv sets the
-        cache location and manual reload for every project).
-    '';
+    # Global ~/.claude/CLAUDE.md: what every agent is told
+    # (programs/agents.nix), then what only holds for Claude Code.
+    context = lib.mkMerge [
+      (lib.mkBefore agents.instructions)
+      ''
+        # Claude Code
+
+        - A missing tool is no blocker, whether for one use or until the dev
+          shell has it: run `nix build --no-link --print-out-paths
+          nixpkgs#<tool>` as a standalone command (with `--inputs-from .` for
+          the version the project's flake pins), then the binary from the
+          printed store path. It runs outside the sandbox: only nixpkgs,
+          never `--impure`. `nix run`, `nix shell` and `nix develop` fail in
+          the sandbox, which blocks the nix-daemon socket.
+        - Read-only `gh` commands (`gh run list/view`, `gh pr view/checks`, ...)
+          run outside the sandbox with the user's login, but only as a
+          standalone command: no pipes, `;`, `&&` or `cd`. Filter with
+          `--json`/`--jq`. If gh says to log in, rerun it standalone; don't
+          fall back to the public API. `gh api` and writes stay sandboxed:
+          hand those to the user as `!` commands.
+        - A Stop hook blocks finishing until the project's check has run on
+          the final working tree.
+        - Before saying a change to more than one file is done, run the
+          built-in `/code-review` at `medium` on your own diff and fix what
+          it confirms (docs-only and one-line changes excepted).
+      ''
+    ];
   };
 
-  home.packages = [
+  home.packages = lib.mkIf claude.enable [
     # Network relay for the sandbox proxy (bubblewrap comes from Ubuntu).
     pkgs.socat
     # Checks the live setup, sandbox included; run it after a switch.
@@ -340,134 +329,138 @@ in
   ];
 
   # Custom Claude Code theme; select or switch with /theme.
-  home.file.".claude/themes/catppuccin-mocha.json".text = builtins.toJSON {
-    name = "Catppuccin Mocha";
-    base = "dark";
-    overrides = with mocha; {
-      claude = mauve;
-      claudeShimmer = lavender;
-      inherit text;
-      inverseText = crust;
-      inactive = overlay1;
-      inactiveShimmer = overlay2;
-      subtle = surface2;
-      suggestion = lavender;
-      permission = blue;
-      permissionShimmer = lavender;
-      remember = pink;
-      success = green;
-      error = red;
-      warning = yellow;
-      warningShimmer = rosewater;
-      merged = mauve;
-      promptBorder = overlay0;
-      promptBorderShimmer = overlay2;
-      planMode = teal;
-      autoAccept = peach;
-      bashBorder = pink;
-      ide = sapphire;
-      fastMode = yellow;
-      fastModeShimmer = rosewater;
-      effortUltra = pink;
+  home.file.".claude/themes/catppuccin-mocha.json" = lib.mkIf claude.enable {
+    text = builtins.toJSON {
+      name = "Catppuccin Mocha";
+      base = "dark";
+      overrides = with mocha; {
+        claude = mauve;
+        claudeShimmer = lavender;
+        inherit text;
+        inverseText = crust;
+        inactive = overlay1;
+        inactiveShimmer = overlay2;
+        subtle = surface2;
+        suggestion = lavender;
+        permission = blue;
+        permissionShimmer = lavender;
+        remember = pink;
+        success = green;
+        error = red;
+        warning = yellow;
+        warningShimmer = rosewater;
+        merged = mauve;
+        promptBorder = overlay0;
+        promptBorderShimmer = overlay2;
+        planMode = teal;
+        autoAccept = peach;
+        bashBorder = pink;
+        ide = sapphire;
+        fastMode = yellow;
+        fastModeShimmer = rosewater;
+        effortUltra = pink;
 
-      # Diff colors blended over base (green/red at 10/20/40%), like Catppuccin editor ports.
-      diffAdded = "#394545";
-      diffRemoved = "#493446";
-      diffAddedDimmed = "#2c323a";
-      diffRemovedDimmed = "#33293a";
-      diffAddedWord = "#546d5c";
-      diffRemovedWord = "#734a5f";
+        # Diff colors blended over base (green/red at 10/20/40%), like Catppuccin editor ports.
+        diffAdded = "#394545";
+        diffRemoved = "#493446";
+        diffAddedDimmed = "#2c323a";
+        diffRemovedDimmed = "#33293a";
+        diffAddedWord = "#546d5c";
+        diffRemovedWord = "#734a5f";
 
-      userMessageBackground = surface0;
-      userMessageBackgroundHover = surface1;
-      bashMessageBackgroundColor = "#383244"; # pink 12% over base
-      memoryBackgroundColor = "#332e46"; # mauve 12% over base
-      selectionBg = surface2;
-      composerSidebarBackground = mantle;
-      rate_limit_fill = blue;
-      rate_limit_empty = surface1;
-      briefLabelYou = blue;
-      briefLabelClaude = mauve;
+        userMessageBackground = surface0;
+        userMessageBackgroundHover = surface1;
+        bashMessageBackgroundColor = "#383244"; # pink 12% over base
+        memoryBackgroundColor = "#332e46"; # mauve 12% over base
+        selectionBg = surface2;
+        composerSidebarBackground = mantle;
+        rate_limit_fill = blue;
+        rate_limit_empty = surface1;
+        briefLabelYou = blue;
+        briefLabelClaude = mauve;
 
-      red_FOR_SUBAGENTS_ONLY = red;
-      blue_FOR_SUBAGENTS_ONLY = blue;
-      green_FOR_SUBAGENTS_ONLY = green;
-      yellow_FOR_SUBAGENTS_ONLY = yellow;
-      purple_FOR_SUBAGENTS_ONLY = mauve;
-      orange_FOR_SUBAGENTS_ONLY = peach;
-      pink_FOR_SUBAGENTS_ONLY = pink;
-      cyan_FOR_SUBAGENTS_ONLY = sky;
+        red_FOR_SUBAGENTS_ONLY = red;
+        blue_FOR_SUBAGENTS_ONLY = blue;
+        green_FOR_SUBAGENTS_ONLY = green;
+        yellow_FOR_SUBAGENTS_ONLY = yellow;
+        purple_FOR_SUBAGENTS_ONLY = mauve;
+        orange_FOR_SUBAGENTS_ONLY = peach;
+        pink_FOR_SUBAGENTS_ONLY = pink;
+        cyan_FOR_SUBAGENTS_ONLY = sky;
 
-      rainbow_red = red;
-      rainbow_orange = peach;
-      rainbow_yellow = yellow;
-      rainbow_green = green;
-      rainbow_blue = sapphire;
-      rainbow_indigo = lavender;
-      rainbow_violet = mauve;
+        rainbow_red = red;
+        rainbow_orange = peach;
+        rainbow_yellow = yellow;
+        rainbow_green = green;
+        rainbow_blue = sapphire;
+        rainbow_indigo = lavender;
+        rainbow_violet = mauve;
+      };
     };
   };
 
   # cship statusline. Tokens without the `cship.` prefix are passed through to
   # Starship, so they pick up the Catppuccin palette from starship.nix.
-  xdg.configFile."cship.toml".source = (pkgs.formats.toml { }).generate "cship.toml" (
-    with mocha;
-    {
-      "$schema" = "https://cship.dev/config-schema.json";
-      cship = {
-        lines = [
-          "$directory$git_branch$git_status"
-          "$cship.model $cship.effort $cship.context_bar $cship.cost $cship.usage_limits $cship.usage_limits.fable"
-        ];
+  xdg.configFile."cship.toml" = lib.mkIf claude.enable {
+    source = (pkgs.formats.toml { }).generate "cship.toml" (
+      with mocha;
+      {
+        "$schema" = "https://cship.dev/config-schema.json";
+        cship = {
+          lines = [
+            "$directory$git_branch$git_status"
+            "$cship.model $cship.effort $cship.context_bar $cship.cost $cship.usage_limits $cship.usage_limits.fable"
+          ];
 
-        model = {
-          symbol = " ";
-          style = "bold fg:${mauve}";
-        };
+          model = {
+            symbol = " ";
+            style = "bold fg:${mauve}";
+          };
 
-        effort = {
-          symbol = "⚡ ";
-          style = "fg:${sapphire}";
-          high_style = "fg:${peach}";
-          xhigh_style = "bold fg:${peach}";
-          max_style = "bold fg:${red}";
-        };
+          effort = {
+            symbol = "⚡ ";
+            style = "fg:${sapphire}";
+            high_style = "fg:${peach}";
+            xhigh_style = "bold fg:${peach}";
+            max_style = "bold fg:${red}";
+          };
 
-        context_bar = {
-          symbol = " ";
-          filled_char = "●";
-          empty_char = "○";
-          width = 10;
-          style = "fg:${teal}";
-          warn_threshold = 50.0;
-          warn_style = "fg:${yellow}";
-          critical_threshold = 75.0;
-          critical_style = "bold fg:${red}";
-        };
+          context_bar = {
+            symbol = " ";
+            filled_char = "●";
+            empty_char = "○";
+            width = 10;
+            style = "fg:${teal}";
+            warn_threshold = 50.0;
+            warn_style = "fg:${yellow}";
+            critical_threshold = 75.0;
+            critical_style = "bold fg:${red}";
+          };
 
-        cost = {
-          symbol = " ";
-          style = "fg:${subtext0}";
-          warn_threshold = 10;
-          warn_style = "fg:${yellow}";
-          critical_threshold = 50;
-          critical_style = "bold fg:${red}";
-        };
+          cost = {
+            symbol = " ";
+            style = "fg:${subtext0}";
+            warn_threshold = 10;
+            warn_style = "fg:${yellow}";
+            critical_threshold = 50;
+            critical_style = "bold fg:${red}";
+          };
 
-        usage_limits = {
-          five_hour_format = "󰔟 5h {pct}% ({reset})";
-          seven_day_format = "󰃭 7d {pct}% ({reset})";
-          # Fable's own weekly limit, from the usage API; hidden while the API
-          # reports none. Coloured by its own percentage.
-          fable_format = "󰃭 Fable {pct}% ({reset})";
-          separator = " ";
-          style = "fg:${subtext1}";
-          warn_threshold = 60.0;
-          warn_style = "fg:${yellow}";
-          critical_threshold = 80.0;
-          critical_style = "bold fg:${red}";
+          usage_limits = {
+            five_hour_format = "󰔟 5h {pct}% ({reset})";
+            seven_day_format = "󰃭 7d {pct}% ({reset})";
+            # Fable's own weekly limit, from the usage API; hidden while the API
+            # reports none. Coloured by its own percentage.
+            fable_format = "󰃭 Fable {pct}% ({reset})";
+            separator = " ";
+            style = "fg:${subtext1}";
+            warn_threshold = 60.0;
+            warn_style = "fg:${yellow}";
+            critical_threshold = 80.0;
+            critical_style = "bold fg:${red}";
+          };
         };
-      };
-    }
-  );
+      }
+    );
+  };
 }

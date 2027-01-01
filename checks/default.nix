@@ -13,6 +13,7 @@
 let
   inherit (pkgs.stdenv.hostPlatform) system;
   claudeSettings = pkgs.callPackage ./claude-settings.nix { };
+  claudeOff = pkgs.callPackage ./claude-off.nix { };
   claudePlugins = pkgs.callPackage ./claude-plugins.nix { };
   direnv = pkgs.callPackage ./direnv.nix { };
   nhClean = pkgs.callPackage ./nh-clean.nix { };
@@ -29,6 +30,7 @@ lib.concatMapAttrs (name: home: {
   "direnv-${name}" = direnv name home;
   "nh-clean-${name}" = nhClean name home;
 }) configs
+// lib.optionalAttrs (configs ? generic) { claude-off = claudeOff configs.generic; }
 // {
   claude-check-gate = pkgs.claude-check-gate.tests.bats;
   claude-git-guard = pkgs.claude-git-guard.tests.bats;

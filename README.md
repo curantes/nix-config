@@ -23,9 +23,9 @@ profiles/          bundles of programs, exported as homeModules
   base.nix           shell, git, ssh, nix, neovim, starship, CLI tools,
                      leak guard, host-check (required by the others)
   desktop.nix        ghostty, zed, GNOME extensions, fonts, clipboard
-  dev.nix            Claude Code, Docker Sandboxes
+  dev.nix            coding agents (Claude Code), Docker Sandboxes
 programs/          one module per program
-skills/            my own Claude Code skills, for every project
+skills/            my own agent skills, for every project
 .claude/skills/    Claude Code skills for this repository
 templates/work/    starting point for a work machine's own flake
 templates/project/ starting point for a repository's dev shell and checks
@@ -212,6 +212,28 @@ direnv's automatic reload and keeps its cache in
 `~/.cache/direnv/layouts` instead of the repository's `.direnv/`. An
 agent that can write to the repository could otherwise run commands in
 your shell through either.
+
+## Coding agents
+
+`nix-config.claude-code.enable` (on by default) says whether a home gets
+Claude Code's configuration. With `false`, the next switch removes its
+instructions, skills, theme and tools. `sbx-claude` stays.
+
+`~/.claude/settings.json` stays as well, since Claude Code writes to it too. It
+still requires the sandbox and names hooks that are gone, so a Claude Code
+that is still installed refuses to start or to run commands. That is on
+purpose: the alternative is running without them. Uninstall it, or move
+`settings.json` away to use it without this configuration.
+
+`programs/agents.nix` holds what doesn't depend on the agent:
+
+- `nix-config.agents.instructions`: global instructions. Hosts append theirs
+  with `lib.mkAfter`.
+- `nix-config.agents.skills`: skill folders by name.
+
+What only holds for Claude Code, such as what runs outside its sandbox, is in
+`programs/claude-code.nix`. A repository's own instructions go in
+`AGENTS.md`.
 
 ## Claude Code check gate
 

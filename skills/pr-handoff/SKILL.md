@@ -8,7 +8,7 @@ disable-model-invocation: true
 Take the pull request from open to merged and cleaned up. Without a number,
 use the current branch's PR (`gh pr view`). The user pushes, merges and runs
 everything marked with `!`; give those commands ready to paste, one per line.
-Run each `gh` command on its own, as the sandbox rules in CLAUDE.md say.
+Run each `gh` command on its own, as your global instructions say.
 
 BASE is the PR's `baseRefName`, BRANCH its `headRefName`.
 

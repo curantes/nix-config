@@ -1,6 +1,7 @@
-# Coding-agent tooling: Claude Code and the sandboxes it runs in.
+# Coding-agent tooling: the agents and the sandboxes they run in.
 _: {
   imports = [
+    ../programs/agents.nix
     ../programs/claude-code.nix
     ../programs/claude-skills.nix
     ../programs/sbx.nix
