@@ -1,5 +1,10 @@
 # Personal desktop: the shared modules (flake.nix) plus what is personal.
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 {
   imports = [ ../programs/sops.nix ];
 
@@ -8,6 +13,9 @@
 
   # This machine has the writable checkout of nix-config.
   nix-config.checkout = "${config.xdg.configHome}/home-manager";
+
+  # Google's Antigravity CLI (`agy`).
+  home.packages = [ pkgs.antigravity-cli ];
 
   # Every SSH connection must use a post-quantum key exchange.
   nix-config.ssh.requirePostQuantum = true;
