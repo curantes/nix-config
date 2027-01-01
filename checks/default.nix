@@ -12,6 +12,7 @@
 }:
 let
   inherit (pkgs.stdenv.hostPlatform) system;
+  antigravitySettings = pkgs.callPackage ./antigravity-settings.nix { };
   claudeSettings = pkgs.callPackage ./claude-settings.nix { };
   claudeOff = pkgs.callPackage ./claude-off.nix { };
   claudePlugins = pkgs.callPackage ./claude-plugins.nix { };
@@ -23,16 +24,21 @@ let
     inherit nixpkgs;
   };
 in
-lib.concatMapAttrs (name: home: {
-  ${if name == "generic" then name else "home-${name}"} = home.activationPackage;
-  "claude-settings-${name}" = claudeSettings name home.config.programs.claude-code.settings;
-  "claude-plugins-${name}" = claudePlugins name home;
-  "direnv-${name}" = direnv name home;
-  "nh-clean-${name}" = nhClean name home;
-}) configs
+lib.concatMapAttrs (
+  name: home:
+  {
+    ${if name == "generic" then name else "home-${name}"} = home.activationPackage;
+    "claude-settings-${name}" = claudeSettings name home.config.programs.claude-code.settings;
+    "claude-plugins-${name}" = claudePlugins name home;
+    "direnv-${name}" = direnv name home;
+    "nh-clean-${name}" = nhClean name home;
+  }
+  // lib.optionalAttrs (home.config.nix-config.antigravity.enable or false) {
+    "antigravity-settings-${name}" = antigravitySettings name home;
+  }
+) configs
 // lib.optionalAttrs (configs ? generic) { claude-off = claudeOff configs.generic; }
 // {
-  agy-guard = pkgs.agy-guard.tests.bats;
   agy-selftest = pkgs.agy-selftest.tests.bats;
   claude-check-gate = pkgs.claude-check-gate.tests.bats;
   claude-git-guard = pkgs.claude-git-guard.tests.bats;

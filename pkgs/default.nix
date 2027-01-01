@@ -7,7 +7,6 @@
   claudeSkillSources,
 }:
 {
-  agy-guard = callPackage ./agy-guard { };
   agy-selftest = callPackage ./agy-selftest { };
   cship = callPackage ./cship.nix { };
   claude-check-gate = callPackage ./claude-check-gate { };

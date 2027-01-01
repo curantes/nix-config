@@ -61,7 +61,8 @@ excluded commands run outside it, and it shares the host's kernel. That is
 enough with a person watching and trusted input, and not enough otherwise.
 
 Antigravity CLI only runs in the first tier. Its host sandbox is its own, also
-around each command; its `agy` wrapper refuses to start without it.
+around each command; `host-check` checks that its AppArmor profile is installed
+and `agy-selftest` tests the live sandbox.
 
 Cloud sessions are only for public repositories without secrets.
 
@@ -78,8 +79,10 @@ Cloud sessions are only for public repositories without secrets.
   unsigned, and on purple the pre-push hook refuses them until the user has
   signed them.
 - **Secrets are never printed or decrypted by an agent.**
-- **The boundary fails closed.** Neither agent starts without its sandbox,
-  and a crashed git guard blocks the command. Antigravity CLI ignores hooks
+- **The boundary fails closed.** Claude Code refuses to start without its
+  sandbox, and a crashed git guard blocks the command. Antigravity CLI has no
+  startup guard script; `host-check` checks its AppArmor profile and
+  `agy-selftest` verifies the live sandbox. Antigravity CLI ignores hooks
   that crash, so there a hook is never the boundary: `git push`, `pull` and
   `fetch` are denied by rule instead, and other spellings (`git -C DIR push`)
   ask like any command outside the sandbox. The check gate is different: it
@@ -94,7 +97,7 @@ Cloud sessions are only for public repositories without secrets.
 | Sandbox, network allowlist, credential deny rules | [Claude Code sandbox and selftest](../README.md#claude-code-sandbox-and-selftest) |
 | Checks before Claude may finish | [Claude Code check gate](../README.md#claude-code-check-gate) |
 | Rules for `git push`, `pull` and `fetch` | [Claude Code git guard](../README.md#claude-code-git-guard) |
-| Antigravity CLI: sandbox, rules and wrapper | [Antigravity CLI](../README.md#antigravity-cli) |
+| Antigravity CLI: sandbox, rules and env wrapper | [Antigravity CLI](../README.md#antigravity-cli) |
 | What a skill pack may contain | [Claude Code skills](../README.md#claude-code-skills) |
 | Unattended work in a VM | [Nightly update check](../README.md#nightly-update-check) |
 | Signed commits and pushes | [Signing](../README.md#signing) |
