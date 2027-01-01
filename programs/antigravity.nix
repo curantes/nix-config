@@ -1,8 +1,7 @@
-# Google's Antigravity CLI (agy), set up like Claude Code as far as it can be:
+# Google's Antigravity CLI (agy), configured natively without wrapper scripts:
 # commands run in its sandbox without prompts, credentials are out of reach,
 # and what runs outside the sandbox is a short list. Off by default; hosts opt
-# in. The `agy` on PATH is the wrapper from pkgs/agy-guard, which adds what
-# settings can't do. Needs an AppArmor profile on Ubuntu (see README).
+# in. Needs an AppArmor profile on Ubuntu (see README).
 {
   config,
   lib,
@@ -15,9 +14,64 @@ let
   mocha = import ./mocha.nix;
   inherit (config.nix-config) agents;
   home = config.home.homeDirectory;
-  # Built here rather than taken from the flake overlay, so the module works
-  # in flakes that import it without applying the overlay.
-  guard = pkgs.callPackage ../pkgs/agy-guard { };
+  # Baseline allow and deny rules, written to settings.json and passed to
+  # agy-selftest so it can detect drift from live /permissions or "Always
+  # Allow" edits.
+  allowRules =
+    # Outside the sandbox without a prompt, like Claude Code's
+    # excludedCommands. Rules match the start of a command, so `gh auth
+    # status` is left out: --show-token could follow it. Output sent to a
+    # file elsewhere, or a second command, asks. nix asks too: a flake
+    # can copy any file the user can read into the store.
+    map (command: "command(${command})") agents.ghReadOnly
+    # Subdomains are included, so github.com lets api.github.com in:
+    # without the gh login, which the sandbox can't read.
+    ++ map (host: "read_url(${host})") agents.allowedHosts
+    # Not all of /nix: the daemon's socket is in there.
+    ++ map (path: "read_file(${path})") [
+      "/nix/store"
+      "/nix/var/nix/profiles"
+      "${home}/.nix-profile"
+      "${home}/.local/state/nix/profiles"
+    ];
+  denyRules =
+    map (path: "read_file(${home}/${lib.removeSuffix "/" path})") (
+      agents.credentials
+      ++ [
+        ".claude/"
+        # Private leak-guard denylist; git commit runs outside agy's sandbox.
+        ".config/git/leak-denylist.toml"
+      ]
+    )
+    ++ [
+      # Decrypted sops-nix runtime secrets under /run/user/<uid>/secrets*.
+      "read_file(/run/user)"
+      # Writable by default, but programs run what is in there: direnv
+      # its dev shells, for one.
+      "write_file(${home}/.cache)"
+      # Workspace-relative protections for agent config, git metadata and
+      # .env files. See README for limits on absent/nested paths.
+      "write_file(.git)"
+      "write_file(.agents)"
+      "write_file(.agent)"
+      "write_file(_agents)"
+      "write_file(_agent)"
+      "write_file(.gemini)"
+      "write_file(.claude)"
+      "read_file(.env)"
+      # For the user to run. agy ignores a hook that crashes, so there
+      # is no guard like Claude Code's for these.
+      "command(git push)"
+      "command(git pull)"
+      "command(git fetch)"
+    ];
+  # Mirror how home-manager merges `permissions` and `settings.permissions` via
+  # `lib.recursiveUpdate` (so `permissions.*` appends across modules, while
+  # `settings.permissions.*` overrides the list).
+  agyCfg = config.programs.antigravity-cli;
+  mergedPermissions = lib.recursiveUpdate (lib.optionalAttrs (agyCfg.permissions != null) (
+    lib.filterAttrs (_: value: value != null) agyCfg.permissions
+  )) (agyCfg.settings.permissions or { });
   packs = pkgs.callPackage ../pkgs/claude-skills { sources = claude-skill-sources; };
 in
 {
@@ -29,54 +83,27 @@ in
   config = lib.mkIf cfg.enable {
     programs.antigravity-cli = {
       enable = true;
-      package = guard;
 
       # Merge declared keys into a writable settings.json, so /model, /config
-      # etc. can still save. Declared keys win on switch.
+      # etc. can still save (agy replaces symlinks on write). Declared keys
+      # win on switch.
       mutableSettings = true;
 
       # Not `auto` mode: there a classifier, not the user, lets commands out
       # of the sandbox, and files outside the project are read without asking.
-      # The wrapper sets the last two for each session as well.
       settings = {
         agentMode = "accept-edits";
+        agentViewOnStart = false;
         colorScheme = "Catppuccin Mocha";
         enableTerminalSandbox = true;
         toolPermission = "proceed-in-sandbox";
       };
 
       # Rules shape the sandbox too: readable and writable paths are mounted,
-      # read_url hosts are let through. They need absolute paths. Deny wins.
+      # read_url hosts are let through. Deny wins.
       permissions = {
-        allow =
-          # Outside the sandbox without a prompt, like Claude Code's
-          # excludedCommands. Rules match the start of a command, so `gh auth
-          # status` is left out: --show-token could follow it. Output sent to a
-          # file elsewhere, or a second command, asks. nix asks too: a flake
-          # can copy any file the user can read into the store.
-          map (command: "command(${command})") agents.ghReadOnly
-          # Subdomains are included, so github.com lets api.github.com in:
-          # without the gh login, which the sandbox can't read.
-          ++ map (host: "read_url(${host})") agents.allowedHosts
-          # Not all of /nix: the daemon's socket is in there.
-          ++ map (path: "read_file(${path})") [
-            "/nix/store"
-            "/nix/var/nix/profiles"
-            "${home}/.nix-profile"
-            "${home}/.local/state/nix/profiles"
-          ];
-        deny =
-          map (path: "read_file(${home}/${lib.removeSuffix "/" path})") (agents.credentials ++ [ ".claude/" ])
-          ++ [
-            # Writable by default, but programs run what is in there: direnv
-            # its dev shells, for one.
-            "write_file(${home}/.cache)"
-            # For the user to run. agy ignores a hook that crashes, so there
-            # is no guard like Claude Code's for these.
-            "command(git push)"
-            "command(git pull)"
-            "command(git fetch)"
-          ];
+        allow = allowRules;
+        deny = denyRules;
         ask = [ ];
       };
 
@@ -102,9 +129,11 @@ in
           - A missing tool is no blocker: run `nix build --no-link
             --print-out-paths nixpkgs#<tool>`, then the binary from the printed
             store path.
-          - `git add` and `git commit` need to run outside the sandbox, since `.git`
-            is read-only in it. `git push`, `pull` and `fetch` are denied: give
-            them to the user as `!` commands.
+          - `git add` and `git commit --no-gpg-sign` need to run outside the
+            sandbox, since `.git` is read-only in it; always pass `--no-gpg-sign`
+            on `git commit` so commits stay unsigned until the user signs them.
+            `git push`, `pull` and `fetch` are denied: give them to the user as
+            `!` commands.
           - `.agents`, `.gemini` and `.claude` folders are read-only for you.
           - Skills have no prefix here: `mattpocock-skills:pr` is `pr`.
         ''
@@ -150,9 +179,20 @@ in
       };
     };
 
+    # Set via session variables instead of a wrapper script: updates come
+    # from nixpkgs, and security-audit's Node fetch uses the sandbox proxy.
+    home.sessionVariables = {
+      AGY_CLI_DISABLE_AUTO_UPDATE = "true";
+    }
+    // lib.optionalAttrs cfg.skills.enable {
+      NODE_USE_ENV_PROXY = "1";
+    };
+
     home.packages = [
       # Checks the live setup, sandbox included; run it after an update.
-      (pkgs.callPackage ../pkgs/agy-selftest { })
+      (pkgs.callPackage ../pkgs/agy-selftest {
+        baselineAllow = mergedPermissions.allow or [ ];
+      })
     ]
     # For the security-audit scripts. Low priority, so a home that installs
     # its own Node keeps it.

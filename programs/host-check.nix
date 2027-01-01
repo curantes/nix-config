@@ -21,7 +21,7 @@ in
       # The option comes with the dev profile, which a home may not import.
       agyProfile =
         lib.optionalString (config.nix-config.antigravity.enable or false)
-          "${../pkgs/agy-guard/agy.apparmor}";
+          "${./antigravity.apparmor}";
     })
   ];
 }

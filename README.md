@@ -253,37 +253,59 @@ profile allows them. Install the one for agy once, and again when
 `host-check` says it is outdated:
 
 ```bash
-sudo install -m 644 pkgs/agy-guard/agy.apparmor /etc/apparmor.d/agy
+sudo install -m 644 programs/antigravity.apparmor /etc/apparmor.d/agy
 sudo apparmor_parser -r /etc/apparmor.d/agy
 ```
 
-`agy` is a wrapper (`pkgs/agy-guard`), because settings alone can't do this:
+`agy` is nixpkgs' unwrapped `pkgs.antigravity-cli` binary directly—there are no
+wrapper scripts or custom lifecycle hooks. Everything uses native home-manager
+options and `agy`'s own settings, merged into a writable
+`~/.gemini/antigravity-cli/settings.json` (`mutableSettings = true`, so
+`/model` and `/config` keep working; `agy` replaces symlinks on write):
 
-- It doesn't start without a working sandbox, outside a git repository, in
-  your home directory, or with options that turn the sandbox or the rules off
-  or that it doesn't know. `--mode auto` is allowed, as your own choice.
-- Project files that run code when a session starts (hooks, MCP servers,
-  plugins, agents in `.agents` and its variants, and `.gemini/config.json`)
-  are listed. Read them, then start with `--allow-project-code`; it counts for
-  that start only.
-- `.agents`, `.agent`, `_agents`, `_agent`, `.gemini` and `.claude` are
-  created if missing and read-only in the session, like `.git`, and `.env`
-  files that exist at the start are unreadable.
-- Updates come from nixpkgs, and commits are unsigned until `git resign`.
+- `enableTerminalSandbox = true`, `toolPermission = "proceed-in-sandbox"`,
+  `agentMode = "accept-edits"` (pass `--mode auto` only for a session where you
+  want it), and `agentViewOnStart = false`. Switching resets declared keys.
+- Static `permissions.deny` rules cover the shared credential paths,
+  `~/.claude/`, `~/.config/git/leak-denylist.toml`, `/run/user` (decrypted
+  sops-nix runtime secrets), `~/.cache` writes, `command(git push/pull/fetch)`,
+  and workspace-relative `write_file(.git)`, agent config folders (`.agents`,
+  `.agent`, `_agents`, `_agent`, `.gemini`, `.claude`), and `read_file(.env)`.
+- `home.sessionVariables` sets `AGY_CLI_DISABLE_AUTO_UPDATE = "true"` (updates
+  come from nixpkgs) and, when `skills.enable` is on, `NODE_USE_ENV_PROXY = "1"`.
+- `~/.gemini/AGENTS.md` instructs `agy` to pass `git commit --no-gpg-sign`
+  (since `.git` is read-only in the sandbox, `git commit` prompts outside it
+  for approval before running).
+- Project-level hooks, MCP servers and plugins rely on `agy`'s own Workspace
+  Trust / Restricted Mode (and on using `agy` only in your own repositories;
+  untrusted repos stay in `sbx`).
+
+Known gaps without a launch wrapper:
+
+- Removing the AppArmor profile is reported by `host-check` and `agy-selftest`,
+  not refused before `agy` starts; live `agy` itself decides how to handle an
+  unavailable sandbox.
+- Live `/permissions` or "Always Allow" edits in mutable `settings.json` stay
+  until the next switch; `agy-selftest --host-only` flags undeclared or overly
+  broad `allow` rules and drifted mode/sandbox/deny settings.
+- Unsigned commits rely on `AGENTS.md` instructions (`--no-gpg-sign`) and
+  reviewing the `git commit` approval prompt outside the sandbox.
+- Static relative rules don't enumerate nested `sub/.env.*` files or linked
+  worktree backing `gitdir`/`commondir` directories, and may not block creating
+  absent agent folders (`.agents`, `.agent`, `_agents`, `_agent`, `.gemini`,
+  `.claude`). `agy-selftest` reports the absent-folder probes as `gap`.
 
 Only sessions started with this command are covered, not the desktop app or an
-editor's. The checks are made for the folder you start in, so resume
-conversations from their own project. The check gate and formatting hooks are
-for Claude Code only so far.
+editor's. The check gate and formatting hooks are for Claude Code only so far.
 
 Read-only `gh` commands run outside the sandbox without asking. `nix` has to
 run outside it too, but asks each time: look at changes to `flake.nix` before
 you approve, since evaluating a flake can read your files.
 
 `agy-selftest` checks the live setup, like `claude-selftest`: one short prompt
-of your quota, or none with `--host-only`. Run it from a terminal after an
-update of agy. Tests: `nix build .#agy-guard.tests.bats` and
-`.#agy-selftest.tests.bats`.
+of your quota, or none with `--host-only`. Run it from a terminal in a fresh
+login shell (so `home.sessionVariables` is loaded) after an update of agy.
+Tests: `nix build .#agy-selftest.tests.bats`.
 
 ## Claude Code check gate
 
@@ -618,11 +640,13 @@ home-manager too.
 
 The template's `home.nix` has commented examples of what a work machine
 usually adds: its own SSH hosts, `nix-config.ssh.requirePostQuantum`,
-and extra hosts for Claude Code's sandbox (an internal package mirror,
-say). `programs.claude-code.settings` is a JSON-typed option, so lists
-set there are appended to the shared ones (`allowedDomains`,
-`permissions.deny`) rather than replacing them. Managed settings that
-IT installs for Claude Code take precedence over all of these.
+choosing between Claude Code (`nix-config.claude-code.enable`, on by default)
+and Antigravity CLI (`nix-config.antigravity.enable`, off by default), and
+extra hosts for coding agents' sandboxes (`nix-config.agents.allowedHosts`, an
+internal package mirror, say). Lists set there and in
+`nix-config.agents.credentials` are appended to the shared ones rather than
+replacing them. Managed settings that IT installs for Claude Code take
+precedence over all of these. Unattended work stays in `sbx`.
 
 `checks.generic` builds the template's `home.nix` in this repo's CI, so a
 change here that would break a consuming flake fails before it is
