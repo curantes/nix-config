@@ -23,7 +23,8 @@ profiles/          bundles of programs, exported as homeModules
   base.nix           shell, git, ssh, nix, neovim, starship, CLI tools,
                      leak guard, host-check (required by the others)
   desktop.nix        ghostty, zed, GNOME extensions, fonts, clipboard
-  dev.nix            coding agents (Claude Code), Docker Sandboxes
+  dev.nix            coding agents (Claude Code, Antigravity CLI), Docker
+                     Sandboxes
 programs/          one module per program
 skills/            my own agent skills, for every project
 .claude/skills/    Claude Code skills for this repository
@@ -34,7 +35,7 @@ renovate.json      cship updates; the rest is in the shared preset
 pkgs/              local packages not in nixpkgs (`nix build .#cship`),
                    listed in default.nix
 checks/            what `nix flake check` runs, listed in default.nix
-docs/SECURITY.md   threat model for Claude Code, and how to report a problem
+docs/SECURITY.md   threat model for coding agents, and how to report a problem
 secrets/           sops-encrypted secrets (purple only)
 ```
 
@@ -188,7 +189,8 @@ with zizmor and the Nix files with nixfmt, and runs the hook tests. CI
 `host-check` (`pkgs/host-check`) warns about what a switch and `nix flake
 check` can't see: an outdated Nix daemon, store paths that don't belong to
 root, failed services, a pending reboot, an unencrypted disk, a firewall
-that is off, and Neovim plugins not updated for 45 days. It only reads,
+that is off, a missing or outdated AppArmor profile for agy, and Neovim
+plugins not updated for 45 days. It only reads,
 needs no root, and always exits 0. `hms` runs it after each switch; run it
 from a terminal, since Claude Code's sandbox hides what it reads. Its
 tests: `nix build .#host-check.tests.bats`.
@@ -230,10 +232,58 @@ purpose: the alternative is running without them. Uninstall it, or move
 - `nix-config.agents.instructions`: global instructions. Hosts append theirs
   with `lib.mkAfter`.
 - `nix-config.agents.skills`: skill folders by name.
+- `nix-config.agents.allowedHosts`, `credentials` and `ghReadOnly`: the hosts
+  sandboxed commands reach, the files no agent reads, and the `gh` commands
+  that only read.
 
-What only holds for Claude Code, such as what runs outside its sandbox, is in
-`programs/claude-code.nix`. A repository's own instructions go in
-`AGENTS.md`.
+What only holds for one agent, such as what runs outside its sandbox, is in
+`programs/claude-code.nix` or `programs/antigravity.nix`. A repository's own
+instructions go in `AGENTS.md`.
+
+## Antigravity CLI
+
+`nix-config.antigravity.enable` (off by default, on for purple) adds Google's
+Antigravity CLI next to Claude Code: type `agy` or `claude`. It gets the same
+instructions, hosts and credential rules; `nix-config.antigravity.skills.enable`
+adds the skill packs. Use it in your own repositories, with you present:
+untrusted input and unattended work stay with Claude in sbx.
+
+Its sandbox needs user namespaces, which Ubuntu denies unless an AppArmor
+profile allows them. Install the one for agy once, and again when
+`host-check` says it is outdated:
+
+```bash
+sudo install -m 644 pkgs/agy-guard/agy.apparmor /etc/apparmor.d/agy
+sudo apparmor_parser -r /etc/apparmor.d/agy
+```
+
+`agy` is a wrapper (`pkgs/agy-guard`), because settings alone can't do this:
+
+- It doesn't start without a working sandbox, outside a git repository, in
+  your home directory, or with options that turn the sandbox or the rules off
+  or that it doesn't know. `--mode auto` is allowed, as your own choice.
+- Project files that run code when a session starts (hooks, MCP servers,
+  plugins, agents in `.agents` and its variants, and `.gemini/config.json`)
+  are listed. Read them, then start with `--allow-project-code`; it counts for
+  that start only.
+- `.agents`, `.agent`, `_agents`, `_agent`, `.gemini` and `.claude` are
+  created if missing and read-only in the session, like `.git`, and `.env`
+  files that exist at the start are unreadable.
+- Updates come from nixpkgs, and commits are unsigned until `git resign`.
+
+Only sessions started with this command are covered, not the desktop app or an
+editor's. The checks are made for the folder you start in, so resume
+conversations from their own project. The check gate and formatting hooks are
+for Claude Code only so far.
+
+Read-only `gh` commands run outside the sandbox without asking. `nix` has to
+run outside it too, but asks each time: look at changes to `flake.nix` before
+you approve, since evaluating a flake can read your files.
+
+`agy-selftest` checks the live setup, like `claude-selftest`: one short prompt
+of your quota, or none with `--host-only`. Run it from a terminal after an
+update of agy. Tests: `nix build .#agy-guard.tests.bats` and
+`.#agy-selftest.tests.bats`.
 
 ## Claude Code check gate
 

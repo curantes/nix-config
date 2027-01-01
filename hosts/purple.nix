@@ -2,7 +2,6 @@
 {
   config,
   lib,
-  pkgs,
   ...
 }:
 {
@@ -13,9 +12,6 @@
 
   # This machine has the writable checkout of nix-config.
   nix-config.checkout = "${config.xdg.configHome}/home-manager";
-
-  # Google's Antigravity CLI (`agy`).
-  home.packages = [ pkgs.antigravity-cli ];
 
   # Every SSH connection must use a post-quantum key exchange.
   nix-config.ssh.requirePostQuantum = true;
@@ -65,6 +61,12 @@
   # Skill packs (selected mattpocock-skills, Cloudflare's security-audit),
   # built from pinned flake inputs as skills-only plugins.
   nix-config.claude-code.skills.enable = true;
+
+  # Antigravity CLI (`agy`) next to Claude Code, with the same skills.
+  nix-config.antigravity = {
+    enable = true;
+    skills.enable = true;
+  };
 
   # Try this repository's next flake.lock update every night, in sbx.
   nix-config.sbx-nightly = {

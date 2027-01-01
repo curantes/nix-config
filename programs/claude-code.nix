@@ -59,70 +59,16 @@ let
   };
 
   # Read-only gh subcommands. They run outside the sandbox so gh can read its
-  # token, and are auto-allowed. Anything not listed (pr merge, run rerun,
-  # api, secret set, ...) stays sandboxed, where ~/.config/gh is unreadable,
-  # so it fails instead of acting. `gh api` is left out on purpose: -X/-f
-  # turn it into a write. `gh auth status` is exact-match so --show-token
-  # can't ride along.
+  # token, and are auto-allowed. Anything else stays sandboxed, where
+  # ~/.config/gh is unreadable, so it fails instead of acting. `gh auth
+  # status` is exact-match so --show-token can't ride along.
   ghReadOnly = [
     "gh auth status"
     "gh status"
-    "gh status *"
-    "gh run list *"
-    "gh run view *"
-    "gh run watch *"
-    "gh pr list *"
-    "gh pr view *"
-    "gh pr checks *"
-    "gh pr diff *"
-    "gh pr status *"
-    "gh issue list *"
-    "gh issue view *"
-    "gh repo view *"
-    "gh release list *"
-    "gh release view *"
-    "gh workflow list *"
-    "gh workflow view *"
-    "gh attestation verify *"
-    "gh secret list *"
-    "gh variable list *"
-    "gh ruleset list *"
-    "gh ruleset view *"
-    "gh ruleset check *"
-    "gh cache list *"
-    "gh label list *"
-    "gh search *"
-  ];
+  ]
+  ++ map (command: "${command} *") agents.ghReadOnly;
 
-  # Catppuccin Mocha (https://catppuccin.com/palette)
-  mocha = {
-    rosewater = "#f5e0dc";
-    flamingo = "#f2cdcd";
-    pink = "#f5c2e7";
-    mauve = "#cba6f7";
-    red = "#f38ba8";
-    maroon = "#eba0ac";
-    peach = "#fab387";
-    yellow = "#f9e2af";
-    green = "#a6e3a1";
-    teal = "#94e2d5";
-    sky = "#89dceb";
-    sapphire = "#74c7ec";
-    blue = "#89b4fa";
-    lavender = "#b4befe";
-    text = "#cdd6f4";
-    subtext1 = "#bac2de";
-    subtext0 = "#a6adc8";
-    overlay2 = "#9399b2";
-    overlay1 = "#7f849c";
-    overlay0 = "#6c7086";
-    surface2 = "#585b70";
-    surface1 = "#45475a";
-    surface0 = "#313244";
-    base = "#1e1e2e";
-    mantle = "#181825";
-    crust = "#11111b";
-  };
+  mocha = import ./mocha.nix;
 in
 {
   programs.claude-code = {
@@ -150,20 +96,11 @@ in
         deny = [
           "Read(**/.env)"
           "Read(**/.env.*)"
-          "Read(~/.ssh/**)"
-          "Read(~/.gnupg/**)"
-          "Read(~/.config/sops/**)"
-          # Cluster, forge and registry credentials. Read rules also apply to
-          # sandboxed Bash commands. Keep kubeconfigs under ~/.kube: copies
-          # elsewhere (e.g. ~/Downloads) aren't covered.
-          "Read(~/.kube/**)"
-          "Read(~/.rancher/**)"
-          "Read(~/.terraform.d/**)"
-          "Read(~/.config/gh/**)"
-          "Read(~/.netrc)"
-          "Read(~/.docker/**)"
-          "Read(~/.config/containers/auth.json)"
-        ];
+        ]
+        # Read rules also apply to sandboxed Bash commands.
+        ++ map (
+          path: "Read(~/${path}${lib.optionalString (lib.hasSuffix "/" path) "**"})"
+        ) agents.credentials;
         # Read-only gh runs unsandboxed (see excludedCommands), so allow it
         # without a prompt. Everything else, `gh api` included, still asks.
         allow = map (c: "Bash(${c})") ghReadOnly;
@@ -193,34 +130,11 @@ in
         # lets those three run only as plain commands in the project
         # repository: anywhere else the sandbox can write the hooks and
         # config git would run.
-        # Hosts sandboxed commands reach without a prompt: read-only
-        # sources for code and packages. Each takes writes only with
-        # credentials, which the sandbox can't read (and none takes
-        # anonymous uploads, unlike paste sites or webhooks), but a token
-        # pasted into a prompt would still let a command push to GitHub or
-        # publish a package. Anything else still asks. Switching replaces
-        # this list in the live settings.json, so add hosts here, not with
-        # Claude Code. claude-selftest checks cache.nixos.org gets through.
-        network.allowedDomains = [
-          # GitHub: clones, archives, raw files and release downloads.
-          # api.github.com is left out: gh runs outside the sandbox.
-          "github.com"
-          "codeload.github.com"
-          "raw.githubusercontent.com"
-          "objects.githubusercontent.com"
-          "release-assets.githubusercontent.com"
-          # Nix binary cache, channels and releases.
-          "cache.nixos.org"
-          "channels.nixos.org"
-          "releases.nixos.org"
-          # Package registries: npm, PyPI, crates.io.
-          "registry.npmjs.org"
-          "pypi.org"
-          "files.pythonhosted.org"
-          "crates.io"
-          "index.crates.io"
-          "static.crates.io"
-        ];
+        # Hosts are in programs/agents.nix. Anything else still asks.
+        # Switching replaces this list in the live settings.json, so add
+        # hosts there, not with Claude Code. claude-selftest checks
+        # cache.nixos.org gets through.
+        network.allowedDomains = agents.allowedHosts;
         excludedCommands = [
           "nix build *"
           "nix flake check *"

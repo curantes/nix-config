@@ -32,6 +32,8 @@ lib.concatMapAttrs (name: home: {
 }) configs
 // lib.optionalAttrs (configs ? generic) { claude-off = claudeOff configs.generic; }
 // {
+  agy-guard = pkgs.agy-guard.tests.bats;
+  agy-selftest = pkgs.agy-selftest.tests.bats;
   claude-check-gate = pkgs.claude-check-gate.tests.bats;
   claude-git-guard = pkgs.claude-git-guard.tests.bats;
   # Building the bundle validates the pinned packs themselves.
