@@ -6,7 +6,7 @@ Don't add a `CLAUDE.md`: Claude Code would read that instead of this file.
 - Full check: `nix flake check`, as a standalone command. It builds every
   configuration, validates the Claude Code settings and runs the tests.
 - One package's tests: `nix build .#claude-git-guard.tests.bats` (same for
-  `agy-guard`, `agy-selftest`, `claude-check-gate`, `claude-selftest`,
+  `agy-selftest`, `claude-check-gate`, `claude-selftest`,
   `host-check`, `sbx-nightly`); for the skill
   packs `nix build .#claude-skills.tests.validate`.
 - What a switch would change: the `verify` skill. Use it before handing over
@@ -39,7 +39,8 @@ Don't add a `CLAUDE.md`: Claude Code would read that instead of this file.
 - `claude-check-gate` and `claude-skills` are also installed by the
   claude-nix kit in curantes/sbx-config, so a change to their interface
   can break it.
-- The sandbox can't write `.claude/skills`: edit those files with Edit or
+- This repository's skills are in `.agents/skills`; `.claude/skills` links to
+  each. Claude Code's sandbox can't write either: edit those files with Edit or
   Write, and let the user run git commands that would change them (switching
   to a branch where they differ, say).
 - `catppuccin.autoEnable` looks redundant, but upstream warns without it.

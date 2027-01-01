@@ -12,6 +12,8 @@
 }:
 let
   inherit (pkgs.stdenv.hostPlatform) system;
+  antigravityOff = pkgs.callPackage ./antigravity-off.nix { };
+  antigravitySettings = pkgs.callPackage ./antigravity-settings.nix { };
   claudeSettings = pkgs.callPackage ./claude-settings.nix { };
   claudeOff = pkgs.callPackage ./claude-off.nix { };
   claudePlugins = pkgs.callPackage ./claude-plugins.nix { };
@@ -23,16 +25,43 @@ let
     inherit nixpkgs;
   };
 in
-lib.concatMapAttrs (name: home: {
-  ${if name == "generic" then name else "home-${name}"} = home.activationPackage;
-  "claude-settings-${name}" = claudeSettings name home.config.programs.claude-code.settings;
-  "claude-plugins-${name}" = claudePlugins name home;
-  "direnv-${name}" = direnv name home;
-  "nh-clean-${name}" = nhClean name home;
-}) configs
-// lib.optionalAttrs (configs ? generic) { claude-off = claudeOff configs.generic; }
+lib.concatMapAttrs (
+  name: home:
+  {
+    ${if name == "generic" then name else "home-${name}"} = home.activationPackage;
+    "direnv-${name}" = direnv name home;
+    "nh-clean-${name}" = nhClean name home;
+  }
+  // lib.optionalAttrs (home.config.nix-config.claude-code.enable or false) {
+    "claude-settings-${name}" = claudeSettings name home.config.programs.claude-code.settings;
+    "claude-plugins-${name}" = claudePlugins name home;
+  }
+  // lib.optionalAttrs (home.config.nix-config.antigravity.enable or false) {
+    "antigravity-settings-${name}" = antigravitySettings name home;
+  }
+) configs
+// lib.optionalAttrs (configs ? generic) (
+  let
+    bothAgents = configs.generic.extendModules {
+      modules = [
+        {
+          nix-config.antigravity = {
+            enable = true;
+            skills.enable = true;
+          };
+        }
+      ];
+    };
+  in
+  {
+    claude-off = claudeOff configs.generic;
+    # A machine that picks Antigravity CLI instead of Claude Code.
+    agy-only = claudeOff bothAgents;
+    antigravity-off = antigravityOff bothAgents;
+    antigravity-settings-generic = antigravitySettings "generic" bothAgents;
+  }
+)
 // {
-  agy-guard = pkgs.agy-guard.tests.bats;
   agy-selftest = pkgs.agy-selftest.tests.bats;
   claude-check-gate = pkgs.claude-check-gate.tests.bats;
   claude-git-guard = pkgs.claude-git-guard.tests.bats;

@@ -27,7 +27,7 @@ profiles/          bundles of programs, exported as homeModules
                      Sandboxes
 programs/          one module per program
 skills/            my own agent skills, for every project
-.claude/skills/    Claude Code skills for this repository
+.agents/skills/    agent skills for this repository; .claude/skills links here
 templates/work/    starting point for a work machine's own flake
 templates/project/ starting point for a repository's dev shell and checks
 .github/           CI: `nix flake check` on PRs and pushes
@@ -253,28 +253,58 @@ profile allows them. Install the one for agy once, and again when
 `host-check` says it is outdated:
 
 ```bash
-sudo install -m 644 pkgs/agy-guard/agy.apparmor /etc/apparmor.d/agy
+sudo install -m 644 programs/antigravity.apparmor /etc/apparmor.d/agy
 sudo apparmor_parser -r /etc/apparmor.d/agy
 ```
 
-`agy` is a wrapper (`pkgs/agy-guard`), because settings alone can't do this:
+`agy` is a thin Nix `makeWrapper` around nixpkgs' binary: it only sets
+`AGY_CLI_DISABLE_AUTO_UPDATE=true`, `NODE_USE_ENV_PROXY=1` and unsigned git
+commit/tag config (`commit.gpgSign=false`, `tag.gpgSign=false`), and `exec`s
+directly into `/nix/store/*-antigravity-cli-*/bin/agy` so the AppArmor profile
+still matches it. The rest lives in declarative settings merged into a writable
+`~/.gemini/antigravity-cli/settings.json` (`mutableSettings = true`, so
+`/model` and `/config` keep working; `agy` replaces symlinks on write):
 
-- It doesn't start without a working sandbox, outside a git repository, in
-  your home directory, or with options that turn the sandbox or the rules off
-  or that it doesn't know. `--mode auto` is allowed, as your own choice.
-- Project files that run code when a session starts (hooks, MCP servers,
-  plugins, agents in `.agents` and its variants, and `.gemini/config.json`)
-  are listed. Read them, then start with `--allow-project-code`; it counts for
-  that start only.
-- `.agents`, `.agent`, `_agents`, `_agent`, `.gemini` and `.claude` are
-  created if missing and read-only in the session, like `.git`, and `.env`
-  files that exist at the start are unreadable.
-- Updates come from nixpkgs, and commits are unsigned until `git resign`.
+- `enableTerminalSandbox = true`, `toolPermission = "proceed-in-sandbox"`, and
+  `agentMode = "accept-edits"` (pass `--mode auto` only for a session where you
+  want it). Switching resets declared keys.
+- Static `permissions.deny` rules cover the shared credential paths,
+  `~/.claude/`, `~/.config/git/leak-denylist.toml`, `/run/user` (decrypted
+  sops-nix runtime secrets), `~/.cache` writes, `command(git push/pull/fetch)`,
+  and workspace-relative `write_file(.git)`, agent config folders (`.agents`,
+  `.agent`, `_agents`, `_agent`, `.gemini`, `.claude`), and `read_file` of
+  `.env` and its common variants (`.env.local`, `.env.production`, ...).
+- Commit `.agents/`, `.claude/` and `.gemini/` folders in every repository you
+  use `agy` in, with a `.gitkeep` if there is nothing else to put there. The
+  deny rules for agent folders are meant for folders that exist.
+- Project-level hooks, MCP servers and plugins rely on `agy`'s own startup
+  trust prompt (and on using `agy` only in your own repositories; untrusted
+  repos stay in `sbx`).
+
+Limits:
+
+- `agy` has no setting to refuse to start without its sandbox. According to its
+  docs it then asks before every command. `host-check` and `agy-selftest`
+  report a missing AppArmor profile.
+- Live `/permissions` or "Always Allow" edits in mutable `settings.json` stay
+  until the next switch; `agy-selftest --host-only` flags undeclared or overly
+  broad `allow` rules and drifted mode/sandbox/deny settings. Rules `agy` saves
+  for one project, or as shared rules in `~/.gemini/config/config.json`, are
+  neither reset nor flagged: look at them with `/permissions`.
+- Start it in a git repository, not in your home directory: the sandbox can
+  write the whole workspace, shell startup files included.
+- Options such as `--dangerously-skip-permissions`, `--settings` and
+  `--mode auto` override the settings for that session. Nothing refuses them.
+  Leave `Shared Server` off in `/config`, its default: a session could
+  otherwise run in an older `agy`, started with another environment.
+- File rules have no globs, so other `.env.*` names and those in subfolders are
+  readable, and a linked worktree's `gitdir`/`commondir` directories aren't
+  covered.
 
 Only sessions started with this command are covered, not the desktop app or an
-editor's. The checks are made for the folder you start in, so resume
-conversations from their own project. The check gate and formatting hooks are
-for Claude Code only so far.
+editor's. The check gate and formatting hooks are for Claude Code only: `agy`
+carries on when a hook fails, so it is told to run the project's check instead,
+and `nix flake check` covers formatting.
 
 Read-only `gh` commands run outside the sandbox without asking. `nix` has to
 run outside it too, but asks each time: look at changes to `flake.nix` before
@@ -282,8 +312,7 @@ you approve, since evaluating a flake can read your files.
 
 `agy-selftest` checks the live setup, like `claude-selftest`: one short prompt
 of your quota, or none with `--host-only`. Run it from a terminal after an
-update of agy. Tests: `nix build .#agy-guard.tests.bats` and
-`.#agy-selftest.tests.bats`.
+update of agy. Tests: `nix build .#agy-selftest.tests.bats`.
 
 ## Claude Code check gate
 
@@ -401,8 +430,8 @@ My own skills are plain folders in this repository:
 | Skill | Where | Does |
 | --- | --- | --- |
 | `/pr-handoff` | `skills/`, installed by `hosts/purple.nix` for every project | Checks an open PR, watches CI, hands over the update and cleanup commands. Only starts when typed. |
-| `/review-bump` | `.claude/skills/`, this repository only | Reviews a Renovate PR for what CI can't see, and fixes the `cship` hashes. |
-| `/verify` | `.claude/skills/`, this repository only | Previews what a switch would change on the machine, merged settings included, and says what to check after it. |
+| `/review-bump` | `.agents/skills/`, this repository only | Reviews a Renovate PR for what CI can't see, and fixes the `cship` hashes. |
+| `/verify` | `.agents/skills/`, this repository only | Previews what a switch would change on the machine, merged settings included, and says what to check after it. |
 
 After switching from the marketplace plugin, remove its leftovers once:
 
@@ -617,12 +646,12 @@ at step 5. `nfu` updates the `nix-config` input, which pins nixpkgs and
 home-manager too.
 
 The template's `home.nix` has commented examples of what a work machine
-usually adds: its own SSH hosts, `nix-config.ssh.requirePostQuantum`,
-and extra hosts for Claude Code's sandbox (an internal package mirror,
-say). `programs.claude-code.settings` is a JSON-typed option, so lists
-set there are appended to the shared ones (`allowedDomains`,
-`permissions.deny`) rather than replacing them. Managed settings that
-IT installs for Claude Code take precedence over all of these.
+usually adds: its own SSH hosts, `nix-config.ssh.requirePostQuantum`, which
+coding agents it gets (Claude Code, Antigravity CLI or both), and extra hosts
+for their sandboxes (`nix-config.agents.allowedHosts`, an internal package
+mirror, say). Lists set there and in `nix-config.agents.credentials` are
+appended to the shared ones rather than replacing them. Managed settings that IT installs for Claude Code take
+precedence over all of these.
 
 `checks.generic` builds the template's `home.nix` in this repo's CI, so a
 change here that would break a consuming flake fails before it is

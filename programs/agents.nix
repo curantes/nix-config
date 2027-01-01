@@ -72,6 +72,8 @@
     ".ssh/"
     ".gnupg/"
     ".config/sops/"
+    # Atuin is enabled on every host; holds its encryption key and history DB.
+    ".local/share/atuin/"
     # Cluster, forge and registry credentials. Keep kubeconfigs under
     # ~/.kube: copies elsewhere (e.g. ~/Downloads) aren't covered.
     ".kube/"
@@ -85,7 +87,8 @@
 
   # Anything not listed (pr merge, run rerun, api, secret set, ...) isn't
   # read-only or can't be told apart. `gh api` is left out on purpose: -X/-f
-  # turn it into a write.
+  # turn it into a write. `gh attestation verify` is left out because `oci://`
+  # contacts arbitrary registries with host credentials outside the sandbox.
   config.nix-config.agents.ghReadOnly = [
     "gh status"
     "gh run list"
@@ -103,7 +106,6 @@
     "gh release view"
     "gh workflow list"
     "gh workflow view"
-    "gh attestation verify"
     "gh secret list"
     "gh variable list"
     "gh ruleset list"

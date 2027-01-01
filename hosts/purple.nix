@@ -76,7 +76,7 @@
 
   # For every agent and every project.
   nix-config.agents = {
-    # My own skills. Skills for this repository only are in .claude/skills.
+    # My own skills. Skills for this repository only are in .agents/skills.
     skills.pr-handoff = ../skills/pr-handoff;
 
     instructions = lib.mkAfter ''

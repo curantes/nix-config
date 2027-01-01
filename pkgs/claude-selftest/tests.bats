@@ -134,8 +134,12 @@ teardown() { chmod -R u+rwX "$BATS_TEST_TMPDIR"; }
 }
 
 @test "the probe lists the credential paths it checks" {
-	run "$PROBE" --targets
+	XDG_RUNTIME_DIR=/run/user/1234 run "$PROBE" --targets
 	[[ $output == *"$HOME/.ssh"* ]]
+	[[ $output == *"$HOME/.gemini"* ]]
+	[[ $output == *"$HOME/.local/share/atuin"* ]]
+	[[ $output == *"/run/user/1234/secrets"* ]]
+	[[ $output == *"/run/user/1234/secrets.d"* ]]
 	[[ $output == *"$HOME/.claude/.credentials.json"* ]]
 	CLAUDE_CONFIG_DIR=/elsewhere run "$PROBE" --targets
 	[[ $output == *"/elsewhere/.credentials.json"* ]]
