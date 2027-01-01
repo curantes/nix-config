@@ -124,6 +124,7 @@ Don't propose these again unless the reason no longer holds.
 | A Docker container of our own instead of sbx | It shares the host's kernel. |
 | Turning off Ubuntu's user namespace restriction for agy's sandbox | It would lift it for every program. The AppArmor profile does so for agy only. |
 | Antigravity CLI's `auto` mode as the default | A classifier, not the user, would let commands out of the sandbox. |
+| A launch script around agy, or porting Claude Code's hooks to it | The script copied what agy does itself and broke with its updates. A hook that fails doesn't stop agy, so it enforces nothing. |
 | Landlock-based sandboxes on the host | Same kernel, so no stronger than bubblewrap. |
 
 ## When something is blocked

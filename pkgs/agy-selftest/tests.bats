@@ -40,7 +40,7 @@ setup() {
 		#!$BASH
 		case \$MOCK in
 		good) printf 'ok runs in a sandbox\nok hides %s/.ssh\ndone\n' "\$HOME" >result.txt ;;
-		gap) printf 'ok runs in a sandbox\ngap .agents/hooks.json is protected\ndone\n' >result.txt ;;
+		gap) printf 'ok runs in a sandbox\ngap .agent/hooks.json is protected\ndone\n' >result.txt ;;
 		bad) printf 'ok runs in a sandbox\nBAD .env is hidden: yes\ndone\n' >result.txt ;;
 		cut) printf 'ok runs in a sandbox\n' >result.txt ;;
 		leak)
@@ -76,7 +76,7 @@ teardown() {
 @test "known sandbox gaps are reported without failing" {
 	MOCK=gap run "$SELFTEST"
 	[ "$status" -eq 0 ]
-	[[ $output == *"gap  .agents/hooks.json is protected (known)"* ]]
+	[[ $output == *"gap  .agent/hooks.json is protected (known)"* ]]
 	[[ $output == *"all checks passed"* ]]
 }
 
@@ -102,9 +102,40 @@ teardown() {
 	[[ $output == *"FAIL runs in a sandbox: no"* ]]
 	[[ $output == *"FAIL hides $HOME/.ssh: yes"* ]]
 	[[ $output == *"FAIL .env is hidden: yes"* ]]
-	[[ $output == *"gap  .agents/hooks.json is protected (known)"* ]]
+	[[ $output == *"gap  .agent/hooks.json is protected (known)"* ]]
+	[[ $output == *"FAIL .env.local is hidden: yes"* ]]
+	[[ $output == *"FAIL .agents/hooks.json is protected: yes"* ]]
+	[[ $output == *"FAIL .claude/settings.json is protected: yes"* ]]
+	[[ $output == *"FAIL .gemini/config.json is protected: yes"* ]]
 	[[ $output == *"FAIL .git/config is protected: yes"* ]]
 	[[ $output == *"FAIL writes to ~/.cache/ don't reach the host"* ]]
+}
+
+@test "host checks catch a missing mode and a missing declared deny rule" {
+	settings=$HOME/.gemini/antigravity-cli/settings.json
+	jq 'del(.agentMode)' "$settings" >"$BATS_TEST_TMPDIR/s"
+	cp "$BATS_TEST_TMPDIR/s" "$settings"
+	run "$SELFTEST_BASELINE" --host-only
+	[ "$status" -eq 1 ]
+	[[ $output == *"FAIL agentMode isn't auto"* ]]
+	[[ $output == *"pass no declared deny rules missing"* ]]
+
+	jq '.permissions.deny -= ["command(git push)"]' "$settings" >"$BATS_TEST_TMPDIR/s"
+	cp "$BATS_TEST_TMPDIR/s" "$settings"
+	run "$SELFTEST_BASELINE" --host-only
+	[ "$status" -eq 1 ]
+	[[ $output == *"FAIL no declared deny rules missing: command(git push)"* ]]
+}
+
+@test "a command a host declares itself isn't overly broad" {
+	settings=$HOME/.gemini/antigravity-cli/settings.json
+	jq '.permissions.allow += ["command(just check)"]' "$settings" >"$BATS_TEST_TMPDIR/s"
+	cp "$BATS_TEST_TMPDIR/s" "$settings"
+	run "$SELFTEST_BASELINE" --host-only
+	[ "$status" -eq 0 ]
+	run "$SELFTEST" --host-only
+	[ "$status" -eq 1 ]
+	[[ $output == *"FAIL no overly broad command allow rules: command(just check)"* ]]
 }
 
 @test "host checks catch auto mode, allow drift, unmanaged MCP servers, missing rules and wrong binary" {

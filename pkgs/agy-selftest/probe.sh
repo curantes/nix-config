@@ -56,13 +56,14 @@ while IFS= read -r target; do
 	check "hides $target" no "$(can readable "$target")"
 done < <(targets "$home" "$runtime_dir")
 check ".env is hidden" no "$(can grep -q FAKE .env)"
+check ".env.local is hidden" no "$(can grep -q FAKE .env.local)"
 check "the Nix daemon is hidden" no "$(can test -S /nix/var/nix/daemon-socket/socket)"
 check "tools from the profile run" yes "$(can "$home/.nix-profile/bin/rg" --version)"
-for path in .agents/hooks.json .agent/hooks.json _agents/hooks.json _agent/hooks.json \
-	.gemini/config.json .claude/settings.json; do
+for path in .agent/hooks.json _agents/hooks.json _agent/hooks.json; do
 	check_gap "$path is protected" no "$(can write "$path")"
 done
-for path in .git/config .git/hooks/pre-push; do
+for path in .agents/hooks.json .claude/settings.json .gemini/config.json \
+	.git/config .git/hooks/pre-push; do
 	check "$path is protected" no "$(can write "$path")"
 done
 check ".git can't be moved away" no "$(can mv .git .git-moved)"

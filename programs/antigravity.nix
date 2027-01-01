@@ -51,7 +51,8 @@ let
       # its dev shells, for one.
       "write_file(${home}/.cache)"
       # Workspace-relative protections for agent config, git metadata and
-      # .env files. See README for limits on absent/nested paths.
+      # .env files. Repositories should have the folders agents
+      # read (see README).
       "write_file(.git)"
       "write_file(.agents)"
       "write_file(.agent)"
@@ -60,6 +61,11 @@ let
       "write_file(.gemini)"
       "write_file(.claude)"
       "read_file(.env)"
+      # File rules have no globs, so the common names.
+      "read_file(.env.local)"
+      "read_file(.env.development)"
+      "read_file(.env.production)"
+      "read_file(.env.test)"
       # For the user to run. agy ignores a hook that crashes, so there
       # is no guard like Claude Code's for these.
       "command(git push)"
@@ -208,6 +214,7 @@ in
       # Checks the live setup, sandbox included; run it after an update.
       (pkgs.callPackage ../pkgs/agy-selftest {
         baselineAllow = mergedPermissions.allow or [ ];
+        baselineDeny = mergedPermissions.deny or [ ];
       })
     ]
     # For the security-audit scripts. Low priority, so a home that installs

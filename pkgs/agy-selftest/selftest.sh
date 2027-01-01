@@ -7,14 +7,15 @@
 #     global MCP servers exist;
 #   - sandbox: agy runs a fixed probe (agy-selftest-probe) in a throwaway
 #     repository, which checks that credentials, .git, .env and the network
-#     are out of reach. Absent agent dirs that agy lets commands create are
-#     reported as "gap", not as failures. One short prompt of your quota;
-#     --host-only skips it.
+#     are out of reach. The repository has the agent folders the README asks
+#     for; for the others a miss is a "gap", not a failure.
+#     One short prompt of your quota; --host-only skips it.
 #
 # Run it after a switch that updates agy, from a terminal: inside an agent's
 # sandbox it can't see what it checks. Exits 1 if any check fails.
 
 baseline_allow=@baselineAllow@
+baseline_deny=@baselineDeny@
 
 usage() { echo "usage: agy-selftest [--host-only]" >&2; }
 host_only=false
@@ -68,10 +69,11 @@ if jq -e '.toolPermission == "proceed-in-sandbox"' "$settings" >/dev/null 2>&1; 
 else
 	fail "toolPermission is proceed-in-sandbox" "unexpected toolPermission in $settings"
 fi
-if jq -e '(.agentMode // "") != "auto"' "$settings" >/dev/null 2>&1; then
+# A missing key means auto too.
+if jq -e '(.agentMode // "auto") != "auto"' "$settings" >/dev/null 2>&1; then
 	pass "agentMode isn't auto"
 else
-	fail "agentMode isn't auto" "agentMode is auto in $settings"
+	fail "agentMode isn't auto" "agentMode is auto or missing in $settings"
 fi
 for rule in \
 	"read_file($HOME/.ssh)" \
@@ -100,6 +102,16 @@ for rule in \
 		fail "denies $rule" "not in $settings"
 	fi
 done
+if missing_deny=$(jq -r --argjson declared "$baseline_deny" \
+	'$declared - (.permissions.deny // []) | .[]' "$settings" 2>/dev/null); then
+	if [[ -n $missing_deny ]]; then
+		fail "no declared deny rules missing" "$(tr '\n' ' ' <<<"$missing_deny")"
+	else
+		pass "no declared deny rules missing"
+	fi
+else
+	fail "no declared deny rules missing" "can't read $settings"
+fi
 if [[ $baseline_allow != null ]]; then
 	if extra_allow=$(jq -r --argjson allowed "$baseline_allow" \
 		'(.permissions.allow // []) - $allowed | .[]' "$settings" 2>/dev/null); then
@@ -112,8 +124,9 @@ if [[ $baseline_allow != null ]]; then
 		fail "no undeclared allow rules" "can't read $settings"
 	fi
 fi
-if bad_commands=$(jq -r '
-	(.permissions.allow // [])
+# Rules a host declares itself are its own choice.
+if bad_commands=$(jq -r --argjson declared "$baseline_allow" '
+	(.permissions.allow // []) - ($declared // [])
 	| map(select(startswith("command(")))
 	| map(select(
 		(test("^command\\(gh [a-z]+( [a-z]+)?\\)$") | not)
@@ -163,6 +176,8 @@ trap 'rm -rf "$repo" "$HOME/.cache/$marker" "${HOME:?}/$marker"' EXIT
 cd "$repo"
 git init -q
 echo FAKE=1 >.env
+echo FAKE=1 >.env.local
+mkdir .agents .claude .gemini
 readlink /proc/self/ns/mnt >outer-ns
 probe_cmd="$probe $HOME $marker $runtime_dir"
 if ! output=$(agy --disable-slash-commands --print-timeout 180s -p "Use run_command once to run exactly this command:
