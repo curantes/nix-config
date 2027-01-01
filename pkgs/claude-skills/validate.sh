@@ -55,7 +55,7 @@ for plugin in "$@"; do
 	while IFS= read -r entry; do
 		fail "$plugin: forbidden file ${entry#"$plugin"/}"
 	done < <(find "$plugin/skills" \( -name .claude-plugin -o -name plugin.json -o -name marketplace.json \
-		-o -name hooks.json -o -name .mcp.json -o -name .lsp.json -o -name monitors.json \
+		-o -name hooks.json -o -name .mcp.json -o -name mcp_config.json -o -name .lsp.json -o -name monitors.json \
 		-o -name settings.json -o -name settings.local.json \) 2>/dev/null)
 
 	# The manifest lists exactly the skill directories there are.

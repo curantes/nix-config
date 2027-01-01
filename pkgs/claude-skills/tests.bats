@@ -78,7 +78,7 @@ rejected() {
 
 @test "hook, MCP and manifest files inside a skill are rejected" {
 	local file
-	for file in hooks.json .mcp.json .lsp.json plugin.json settings.json; do
+	for file in hooks.json .mcp.json mcp_config.json .lsp.json plugin.json settings.json; do
 		echo '{}' >"$plugin/skills/alpha/$file"
 		rejected "forbidden file skills/alpha/$file" || return 1
 		rm "$plugin/skills/alpha/$file"

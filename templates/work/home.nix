@@ -37,10 +37,10 @@
   #   - Say what they should know here.
   # '';
 
-  # Hosts Claude Code's sandboxed commands may reach, e.g. an internal
+  # Hosts coding agents' sandboxed commands may reach, e.g. an internal
   # package mirror. Lists set here are appended to nix-config's instead
-  # of replacing them; the same goes for permissions.deny.
-  # programs.claude-code.settings.sandbox.network.allowedDomains = [
+  # of replacing them; the same goes for nix-config.agents.credentials.
+  # nix-config.agents.allowedHosts = [
   #   "registry.example.com"
   # ];
 }

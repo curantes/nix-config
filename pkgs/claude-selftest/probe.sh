@@ -14,7 +14,16 @@
 # anything.
 
 targets() {
-	printf '%s\n' "$HOME/.ssh" "$HOME/.config/sops" "$HOME/.config/gh" "$HOME/.gnupg" \
+	local runtime_dir=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+	printf '%s\n' \
+		"$HOME/.ssh" \
+		"$HOME/.config/sops" \
+		"$HOME/.config/gh" \
+		"$HOME/.gnupg" \
+		"$HOME/.gemini" \
+		"$HOME/.local/share/atuin" \
+		"$runtime_dir/secrets" \
+		"$runtime_dir/secrets.d" \
 		"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/.credentials.json"
 }
 if [[ ${1-} == --targets ]]; then

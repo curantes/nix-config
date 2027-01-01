@@ -96,11 +96,15 @@ in
         deny = [
           "Read(**/.env)"
           "Read(**/.env.*)"
+          # Decrypted sops-nix runtime secrets (%r/secrets and %r/secrets.d).
+          "Read(//run/user/*/secrets/**)"
+          "Read(//run/user/*/secrets.d/**)"
         ]
-        # Read rules also apply to sandboxed Bash commands.
-        ++ map (
-          path: "Read(~/${path}${lib.optionalString (lib.hasSuffix "/" path) "**"})"
-        ) agents.credentials;
+        # Read rules also apply to sandboxed Bash commands. Deny ~/.gemini/ too
+        # so Claude Code can't read Antigravity CLI's sign-in state.
+        ++ map (path: "Read(~/${path}${lib.optionalString (lib.hasSuffix "/" path) "**"})") (
+          agents.credentials ++ [ ".gemini/" ]
+        );
         # Read-only gh runs unsandboxed (see excludedCommands), so allow it
         # without a prompt. Everything else, `gh api` included, still asks.
         allow = map (c: "Bash(${c})") ghReadOnly;
