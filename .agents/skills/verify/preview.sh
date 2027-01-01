@@ -133,9 +133,11 @@ while IFS= read -r target; do
 	declared=$(declared_in new "$target")
 	[[ -n $declared ]] || echo "No longer managed: the file stays as it is."
 	if [[ -c $target || (-e $target && ! -r $target) ||
-		(! -s $target && -n ${CLAUDECODE-} && $target == "$HOME/.gemini/"*) ]]; then
+		(! -s $target && -n ${CLAUDECODE-} && $target == "$HOME/.gemini/"*) ||
+		# Set by the agy wrapper (programs/antigravity.nix).
+		(! -s $target && -n ${AGY_CLI_DISABLE_AUTO_UPDATE-} && $target == "$HOME/.claude/"*) ]]; then
 		echo "Cannot read $target from inside this sandbox. Run from a terminal:"
-		echo "  bash .claude/skills/verify/preview.sh $new"
+		echo "  bash .agents/skills/verify/preview.sh $new"
 		continue
 	fi
 	if [[ ! -s $target ]]; then

@@ -17,7 +17,7 @@ machine. It adds to the check; it doesn't replace it.
    nix build --no-link --print-out-paths .#homeConfigurations.curantes.activationPackage
    ```
 
-3. `bash .claude/skills/verify/preview.sh PATH`, with the printed store path.
+3. `bash .agents/skills/verify/preview.sh PATH`, with the printed store path.
    It compares with the live generation. Read the whole output:
 
    - **Files, activation script, commands**: every difference must follow

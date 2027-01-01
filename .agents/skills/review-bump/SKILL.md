@@ -61,7 +61,7 @@ the published crate, not the GitHub repository:
    settings in `programs/claude-code.nix`.
 4. Report the findings. If they are clean, fix the hashes on the branch:
    `git switch --no-track -c BRANCH origin/BRANCH`. If
-   `git diff --stat HEAD origin/BRANCH -- .claude` isn't empty, the sandbox
+   `git diff --stat HEAD origin/BRANCH -- .agents .claude` isn't empty, the sandbox
    can't make that switch: give it to the user as a `!` command. Then follow
    the note at the top of `pkgs/cship.nix`, run `nix flake check`, commit,
    and give the user:
