@@ -295,6 +295,8 @@ Limits:
   write the whole workspace, shell startup files included.
 - Options such as `--dangerously-skip-permissions`, `--settings` and
   `--mode auto` override the settings for that session. Nothing refuses them.
+  Leave `Shared Server` off in `/config`, its default: a session could
+  otherwise run in an older `agy`, started with another environment.
 - File rules have no globs, so other `.env.*` names and those in subfolders are
   readable, and a linked worktree's `gitdir`/`commondir` directories aren't
   covered.

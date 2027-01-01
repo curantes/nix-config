@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "sandbox": {
     "filesystem": {
-      "denyWrite": ["./.agents", "./.gemini"]
+      "denyWrite": ["./.agents", "./.agent", "./_agents", "./_agent", "./.gemini"]
     }
   }
 }
