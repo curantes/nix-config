@@ -180,3 +180,29 @@ only_warning() {
 	[ "$status" -eq 0 ]
 	[[ $output != *Neovim* && $output != *WARN* ]]
 }
+
+# The machine has agy, with its AppArmor profile installed and loaded.
+with_agy() {
+	export HOST_CHECK_AGY_PROFILE=$BATS_TEST_TMPDIR/agy.apparmor
+	mkdir -p "$HOST_CHECK_ROOT"/{etc/apparmor.d,proc/sys/kernel,sys/kernel/security/apparmor/policy/profiles/agy.7}
+	echo 1 >"$HOST_CHECK_ROOT/proc/sys/kernel/apparmor_restrict_unprivileged_userns"
+	echo 'profile agy' | tee "$HOST_CHECK_AGY_PROFILE" >"$HOST_CHECK_ROOT/etc/apparmor.d/agy"
+}
+
+@test "agy's AppArmor profile: fine, outdated, not loaded, not needed" {
+	with_agy
+	run "$HOST_CHECK"
+	[[ $output == *"ok   agy AppArmor profile"* && $output != *WARN* ]]
+	echo 'profile old' >"$HOST_CHECK_ROOT/etc/apparmor.d/agy"
+	only_warning "agy AppArmor profile: .*nix-config's version"
+	rmdir "$HOST_CHECK_ROOT/sys/kernel/security/apparmor/policy/profiles/agy.7"
+	only_warning "agy AppArmor profile: not loaded"
+	echo 0 >"$HOST_CHECK_ROOT/proc/sys/kernel/apparmor_restrict_unprivileged_userns"
+	run "$HOST_CHECK"
+	[[ $output == *"skip agy AppArmor profile"* && $output != *WARN* ]]
+}
+
+@test "without agy its profile isn't mentioned" {
+	run "$HOST_CHECK"
+	[[ $output != *agy* ]]
+}

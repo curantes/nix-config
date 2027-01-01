@@ -111,6 +111,13 @@ runCommand "claude-skills"
     passthru = {
       inherit validate;
       plugins = lib.attrNames packs;
+      # Folder of each skill under $out, for agents without plugins.
+      skills = lib.concatMapAttrs (
+        name: pack:
+        lib.listToAttrs (
+          map (skill: lib.nameValuePair (baseNameOf skill) "${name}/skills/${baseNameOf skill}") pack.skills
+        )
+      ) packs;
       tests.validate =
         runCommand "validate-skills-tests"
           {

@@ -1,0 +1,10 @@
+# Lets Google's Antigravity CLI create the user namespaces its command
+# sandbox is made of; Ubuntu denies them by default. Nothing else changes
+# for agy: unconfined adds no restrictions. The pattern survives updates.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile agy /nix/store/*-antigravity-cli-*/bin/agy flags=(unconfined) {
+  userns,
+  include if exists <local/agy>
+}

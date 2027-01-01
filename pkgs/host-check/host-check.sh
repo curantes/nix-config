@@ -12,6 +12,7 @@
 # Settings, from programs/host-check.nix:
 #   HOST_CHECK_NIX_VERSION  oldest daemon version that is fine
 #   HOST_CHECK_CHECKOUT     nix-config checkout, empty if there is none
+#   HOST_CHECK_AGY_PROFILE  AppArmor profile agy needs, empty without agy
 # For the tests:
 #   HOST_CHECK_ROOT         prefix of every absolute path read
 #   HOST_CHECK_STORE_OWNER  expected owner of store paths
@@ -128,6 +129,23 @@ check_firewall() {
 	fi
 }
 
+# agy's sandbox depends on it where unprivileged user namespaces are
+# restricted. Whether it is loaded can be read without root, its text can't,
+# so the file stands in for that.
+check_agy_profile() {
+	local sysctl=$root/proc/sys/kernel/apparmor_restrict_unprivileged_userns
+	local how="see Antigravity CLI in nix-config's README"
+	if [[ ! -r $sysctl || $(<"$sysctl") == 0 ]]; then
+		skip "agy AppArmor profile" "not needed here"
+	elif [[ -z $(find "$root/sys/kernel/security/apparmor/policy/profiles" -maxdepth 1 -name 'agy.*' 2>/dev/null) ]]; then
+		warn "agy AppArmor profile" "not loaded, so agy won't start; $how"
+	elif ! cmp -s "$HOST_CHECK_AGY_PROFILE" "$root/etc/apparmor.d/agy"; then
+		warn "agy AppArmor profile" "/etc/apparmor.d/agy isn't nix-config's version; $how"
+	else
+		ok "agy AppArmor profile"
+	fi
+}
+
 # check_pin NAME FILE HOW: age of the last commit that changed FILE.
 check_pin() {
 	local name=$1 file=$2 how=$3 changed days
@@ -151,6 +169,7 @@ check_units "user services" --user
 check_reboot
 check_encryption
 check_firewall
+[[ -z ${HOST_CHECK_AGY_PROFILE-} ]] || check_agy_profile
 if [[ -n ${HOST_CHECK_CHECKOUT-} ]]; then
 	check_pin "Neovim plugins" programs/nvim/lazy-lock.json "run :Lazy update"
 fi

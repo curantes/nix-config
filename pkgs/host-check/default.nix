@@ -7,6 +7,7 @@
   runCommand,
   bats,
   coreutils,
+  diffutils,
   findutils,
   gawk,
   git,
@@ -15,6 +16,8 @@
   # Oldest Nix daemon that is fine, and the nix-config checkout, if any.
   nixVersion ? "",
   checkout ? "",
+  # The AppArmor profile agy needs, if it is installed.
+  agyProfile ? "",
 }:
 let
   # Not nix, systemctl, findmnt or lsblk: the machine's own are the ones to
@@ -23,6 +26,7 @@ let
     name = "host-check";
     runtimeInputs = [
       coreutils
+      diffutils
       findutils
       gawk
       git
@@ -32,6 +36,7 @@ let
     text = ''
       : "''${HOST_CHECK_NIX_VERSION=${nixVersion}}"
       : "''${HOST_CHECK_CHECKOUT=${checkout}}"
+      : "''${HOST_CHECK_AGY_PROFILE=${agyProfile}}"
     ''
     + builtins.readFile ./host-check.sh;
 

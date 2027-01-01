@@ -8,8 +8,9 @@ This is a personal project without a guaranteed response time.
 
 ## What this document is for
 
-The rest is the threat model for running Claude Code on the machines this
-repository configures. It says what is protected, from what, and why it is
+The rest is the threat model for running coding agents (Claude Code, and
+Antigravity CLI where a host turns it on) on the machines this repository
+configures. It says what is protected, from what, and why it is
 done this way, for people and agents changing the setup. How each part works
 is in the [README](../README.md).
 
@@ -22,7 +23,7 @@ now acts on them with the rights it was given.
 Protected, most important first:
 
 1. Credentials: SSH and signing keys, the sops key, GitHub and cloud tokens,
-   Claude's own sign-in.
+   the agents' own sign-in.
 2. The host: nothing an agent writes may run outside its sandbox without a
    person having read it.
 3. What gets published: this repository and its siblings are public, so a
@@ -59,6 +60,9 @@ The host sandbox covers Bash only. File tools, hooks, MCP servers and the
 excluded commands run outside it, and it shares the host's kernel. That is
 enough with a person watching and trusted input, and not enough otherwise.
 
+Antigravity CLI only runs in the first tier. Its host sandbox is its own, also
+around each command; its `agy` wrapper refuses to start without it.
+
 Cloud sessions are only for public repositories without secrets.
 
 ## Rules
@@ -74,11 +78,14 @@ Cloud sessions are only for public repositories without secrets.
   unsigned, and on purple the pre-push hook refuses them until the user has
   signed them.
 - **Secrets are never printed or decrypted by an agent.**
-- **The boundary fails closed.** Claude Code doesn't start without its sandbox,
-  and a crashed git guard blocks the command. The check gate is different: it
+- **The boundary fails closed.** Neither agent starts without its sandbox,
+  and a crashed git guard blocks the command. Antigravity CLI ignores hooks
+  that crash, so there a hook is never the boundary: `git push`, `pull` and
+  `fetch` are denied by rule instead, and other spellings (`git -C DIR push`)
+  ask like any command outside the sandbox. The check gate is different: it
   guards quality, so it gives up with a warning rather than loop forever.
 - **Protections are tested**: hooks with bats, settings in `nix flake check`,
-  the live sandbox with `claude-selftest`.
+  the live sandboxes with `claude-selftest` and `agy-selftest`.
 
 ## What enforces it
 
@@ -87,6 +94,7 @@ Cloud sessions are only for public repositories without secrets.
 | Sandbox, network allowlist, credential deny rules | [Claude Code sandbox and selftest](../README.md#claude-code-sandbox-and-selftest) |
 | Checks before Claude may finish | [Claude Code check gate](../README.md#claude-code-check-gate) |
 | Rules for `git push`, `pull` and `fetch` | [Claude Code git guard](../README.md#claude-code-git-guard) |
+| Antigravity CLI: sandbox, rules and wrapper | [Antigravity CLI](../README.md#antigravity-cli) |
 | What a skill pack may contain | [Claude Code skills](../README.md#claude-code-skills) |
 | Unattended work in a VM | [Nightly update check](../README.md#nightly-update-check) |
 | Signed commits and pushes | [Signing](../README.md#signing) |
@@ -111,6 +119,8 @@ Don't propose these again unless the reason no longer holds.
 | claude.ai connectors (mail, calendar, Drive) in Claude Code | Text written by others would reach a session that can send mail. |
 | GitHub credentials in sbx | Fetching and reviewing on the host does the job. |
 | A Docker container of our own instead of sbx | It shares the host's kernel. |
+| Turning off Ubuntu's user namespace restriction for agy's sandbox | It would lift it for every program. The AppArmor profile does so for agy only. |
+| Antigravity CLI's `auto` mode as the default | A classifier, not the user, would let commands out of the sandbox. |
 | Landlock-based sandboxes on the host | Same kernel, so no stronger than bubblewrap. |
 
 ## When something is blocked

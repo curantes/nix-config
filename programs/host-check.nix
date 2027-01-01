@@ -18,6 +18,10 @@ in
       # nixpkgs gets Nix's security fixes, and flake.lock moves weekly.
       nixVersion = lib.getVersion config.nix.package;
       checkout = if checkout == null then "" else checkout;
+      # The option comes with the dev profile, which a home may not import.
+      agyProfile =
+        lib.optionalString (config.nix-config.antigravity.enable or false)
+          "${../pkgs/agy-guard/agy.apparmor}";
     })
   ];
 }
