@@ -132,6 +132,12 @@ while IFS= read -r target; do
 	before=$(declared_in old "$target")
 	declared=$(declared_in new "$target")
 	[[ -n $declared ]] || echo "No longer managed: the file stays as it is."
+	if [[ -c $target || (-e $target && ! -r $target) ||
+		(! -s $target && -n ${CLAUDECODE-} && $target == "$HOME/.gemini/"*) ]]; then
+		echo "Cannot read $target from inside this sandbox. Run from a terminal:"
+		echo "  bash .claude/skills/verify/preview.sh $new"
+		continue
+	fi
 	if [[ ! -s $target ]]; then
 		echo "No live file: it would be created with the declared settings, if any."
 		continue
