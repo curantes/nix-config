@@ -36,7 +36,10 @@
   # CLI (agy) is off. Use either or both. agy's sandbox needs an AppArmor
   # profile on Ubuntu, installed once with sudo (see nix-config's README).
   # nix-config.claude-code.enable = false;
-  # nix-config.antigravity.enable = true;
+  # nix-config.antigravity = {
+  #   enable = true;
+  #   skills.enable = true;
+  # };
 
   # Instructions for coding agents that only hold on this machine.
   # nix-config.agents.instructions = lib.mkAfter ''
