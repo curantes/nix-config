@@ -1,3 +1,6 @@
+Instructions for coding agents, read by both Claude Code and Antigravity CLI.
+Don't add a `CLAUDE.md`: Claude Code would read that instead of this file.
+
 # Commands
 
 - Full check: `nix flake check`, as a standalone command. It builds every
