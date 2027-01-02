@@ -140,9 +140,19 @@ in
         ask = [ ];
       };
 
+      # agy ships /grill-me built-in (using its own ask_question UI), which
+      # shadows mattpocock's grill-me shim and duplicates grilling. Keep both
+      # in pkgs/claude-skills for Claude Code, skip them here.
       skills = lib.mkMerge [
         agents.skills
-        (lib.mkIf cfg.skills.enable (lib.mapAttrs (_: folder: "${packs}/${folder}") packs.skills))
+        (lib.mkIf cfg.skills.enable (
+          lib.mapAttrs (_: folder: "${packs}/${folder}") (
+            builtins.removeAttrs packs.skills [
+              "grill-me"
+              "grilling"
+            ]
+          )
+        ))
       ];
 
       # ~/.gemini/AGENTS.md: what every agent is told (programs/agents.nix),
