@@ -61,6 +61,17 @@ until a host sets a key. Hosts opt in.
    `programs/ghostty.nix` (see the GPU step after the first activation).
    `bubblewrap` is used by the Claude Code sandbox.
 
+   Google Chrome also stays on apt (faster security updates than weekly
+   flake bumps, and Ubuntu's `/etc/apparmor.d/chrome` profile only covers
+   `/opt/google/chrome/chrome`). Installing Google's `.deb` registers its
+   apt repository for future updates:
+
+   ```bash
+   curl -fsSL -o /tmp/google-chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+   sudo apt install /tmp/google-chrome.deb
+   rm /tmp/google-chrome.deb
+   ```
+
    Turn the firewall on; it blocks incoming connections only:
 
    ```bash
