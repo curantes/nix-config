@@ -3,7 +3,9 @@
 # /run/user, leak-denylist and workspace-relative paths denied, git network
 # commands denied, allow list matches the exact declared rules (no broad
 # read_file/write_file/command/read_url rules), wrapped agy sets the required
-# environment variables, and host-added allow rules propagate to agy-selftest.
+# environment variables, host-added allow rules propagate to agy-selftest,
+# and excluded/expected skills when nix-config.antigravity.skills.enable is
+# true.
 {
   lib,
   runCommand,
@@ -89,6 +91,8 @@ runCommand "antigravity-settings-${lib.replaceStrings [ "@" ] [ "-" ] name}"
     permissions = builtins.toJSON mergedPermissions;
     expectedAllow = builtins.toJSON expectedAllow;
     expectedDeny = builtins.toJSON expectedDeny;
+    skills = builtins.toJSON (lib.attrNames agy.skills);
+    skillsEnabled = lib.boolToString home.config.nix-config.antigravity.skills.enable;
     agyBin = lib.getExe agy.package;
     extendedPermSelftest = findSelftest extendedPerm;
     extendedSettingsSelftest = findSelftest extendedSettings;
@@ -97,6 +101,7 @@ runCommand "antigravity-settings-${lib.replaceStrings [ "@" ] [ "-" ] name}"
       "permissions"
       "expectedAllow"
       "expectedDeny"
+      "skills"
     ];
   }
   ''
@@ -164,6 +169,19 @@ runCommand "antigravity-settings-${lib.replaceStrings [ "@" ] [ "-" ] name}"
       echo "agy-selftest baseline did not include host-added settings.permissions.allow rule" >&2
       exit 1
     }
+
+    if [[ $skillsEnabled == true ]]; then
+      jq -e '
+        (index("grill-me") == null)
+        and (index("grilling") == null)
+        and (index("pr") != null)
+        and (index("security-audit") != null)
+      ' "$skillsPath" >/dev/null || {
+        echo "Antigravity CLI skills check failed:" >&2
+        cat "$skillsPath" >&2
+        exit 1
+      }
+    fi
 
     touch $out
   ''

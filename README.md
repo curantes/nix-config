@@ -256,7 +256,8 @@ instructions go in `AGENTS.md`.
 `nix-config.antigravity.enable` (off by default, on for purple) adds Google's
 Antigravity CLI next to Claude Code: type `agy` or `claude`. It gets the same
 instructions, hosts and credential rules; `nix-config.antigravity.skills.enable`
-adds the skill packs. Use it in your own repositories, with you present:
+adds the skill packs except `grill-me` and `grilling` (`agy` provides `/grill-me`
+built-in). Use it in your own repositories, with you present:
 untrusted input and unattended work stay with Claude in sbx.
 
 Its sandbox needs user namespaces, which Ubuntu denies unless an AppArmor
